@@ -3,9 +3,11 @@ name: lightcone
 description: >
   Companion for a Lightcone project — an ASTRA analysis (astra.yaml)
   executed with the `lc` CLI. Use this skill whenever the user wants to
-  scope, resume, plan, run, debug, share, publish or discuss such a project:
-  "new analysis", "scope a project", "resume the project", "where were we",
-  "run the pipeline", "lc status/materialize/run/fetch/publish",
+  scope, resume, plan, run, debug, share, publish or discuss such a project,
+  or bring data into one: "new analysis", "scope a project", "resume the
+  project", "where were we", "run the pipeline", "add this dataset",
+  "register a file", "use the catalog at <url>",
+  "lc status/materialize/run/fetch/register/publish",
   "lc compute", "launch a cluster", "run on GPUs", "put it on GitHub",
   "clone the analysis", "upgrade the project". Also use it whenever the
   working directory holds an astra.yaml and the user asks to run, re-run,
@@ -27,6 +29,7 @@ it — each committed with ASTRA's record of how it was made, under `.astra/`.
 | Picking up an existing project | `lc status`, then summarize before asking what is next |
 | A project whose `astra.yaml` has `version:`, not `spec_version:` | `references/upgrading.md` — before anything else |
 | Anything that executes — `lc run`, `lc materialize` | [Get a cluster](#get-a-cluster) first |
+| A data file the analysis reads: a URL, a path elsewhere on disk, a file the user hands you | `references/data.md`: `lc register`, never a bare `git add` under `data/` |
 | Writing or debugging a script | `lc run <cluster> -- <argv>` — the sandbox a recipe gets |
 | Producing a result for real | [Make a result](#make-a-result) |
 | A bigger or remote shape, GPUs, recipe `resources:` | `references/compute.md` |
@@ -66,8 +69,8 @@ what you changed.
 
 `lc run` and `lc materialize` execute on an allocation named as their first
 argument. Neither starts one, waits for one, or falls back to running
-locally. `lc status`, `lc materialize --check`, `lc fetch`, `lc publish`,
-`lc init`, `lc build` and `lc compute` need none.
+locally. `lc status`, `lc materialize --check`, `lc fetch`, `lc register`,
+`lc publish`, `lc init`, `lc build` and `lc compute` need none.
 
 `lc compute` is an abstracted view of the user's compute, whatever
 machines and schedulers lie behind it, and it is the only view to use:
@@ -119,12 +122,13 @@ session.
    `{decisions.<entry>}` the option selected. Everything a command
    references must appear in that output's `inputs:` / `decisions:`,
    exactly as listed there — that is also how dependencies are declared. A
-   data file the recipe reads is an input: commit it under `data/`
-   (`git add` it — ASTRA validates an input only once git tracks it) and
-   declare its `path`. Data that is downloaded is an output built once
-   whose recipe fetches it. A recipe needing more than one CPU, a set
-   amount of RAM or a GPU declares it under `recipe.resources`
-   (`references/compute.md`).
+   data file the recipe reads is an input: a file at a path under `data/`,
+   declared by that `path`. Bring it in with `lc register` from its URL or
+   from where it sits on disk, or keep a small hand-made file in git:
+   `references/data.md` has the commands. A file merely `git add`ed there
+   has no read route, and `lc publish` refuses the project. A recipe
+   needing more than one CPU, a set amount of RAM or a GPU declares it
+   under `recipe.resources` (`references/compute.md`).
 3. **Commit your edits**, by path: `git add src/ astra.yaml && git commit`.
    `lc init` leaves its own scaffold uncommitted, so a new project's first
    commit takes those files too.
@@ -139,10 +143,14 @@ session.
 A result lands at `results/<universe>/<output_id>.<format>` — or
 `results/<output_id>.<format>` for an output built once (one that lists no
 decisions and reads nothing per universe without a pin) — and ASTRA's
-record of it at `.astra/records/<universe>/<output_id>.json`
-(`.astra/records/<output_id>.json`). `lc` takes both places from ASTRA; no
+record of it at `.astra/records/<universe>/<output_id>.<format>.json`
+(`.astra/records/<output_id>.<format>.json`). An output of a sub-analysis
+lands the same way inside its own folder (`stage/results/…`,
+`stage/.astra/records/…`). `lc` takes both places from ASTRA; no
 recipe chooses them, so the whole of `results/` is a function of the spec,
-and a consumer knows what every result *is* from `astra.yaml` alone. The
+and a consumer knows what every result *is* from `astra.yaml` alone. A
+`figure`, `metric`, `table` or `report` result is committed to git itself,
+so GitHub shows it; a `data` result goes to the annex. The
 record stays in git, not the annex, so it reads on a clone that has fetched
 no data: the result's `address` (`fit#robust`), its `content_hash` and
 `size`, and under `generated_by` the `commit` the run started from, each
@@ -178,10 +186,11 @@ declared), or in `results/` when you want to keep looking at it — remembering
 that anything a probe leaves in `results/` carries no record and must go
 before you commit.
 
-**Readable:** the project tree — declared inputs are files in it — the
-project environment, and the OS. Nothing outside the project is: a denied
-read names a file to commit under `data/` and declare, not an obstacle to
-work around. The network is not controlled.
+**Readable:** the project tree, declared inputs included (a registered
+file is given to the command read-only, wherever its bytes sit), the
+project environment, and the OS. Nothing outside the project is. A denied
+read names a file to register and declare (`references/data.md`), not an
+obstacle to work around. The network is not controlled.
 
 The tree being read-only includes `.venv`: `uv add` changes the environment
 because it runs *outside* the boundary, and nothing inside one ever can.
@@ -215,8 +224,10 @@ lc status --json               # {image, environment, online, counts{ok,behind,s
                                #  warnings}
 lc materialize --check --json  # {ok, up_to_date, made, unchanged, behind{}, failed,
                                #  blocked, planned{result: why}, warnings, notes}
-lc fetch --json                # {ok, fetched, present, left{result: state}, failed{id: why},
-                               #  inputs, warnings}
+lc fetch --json                # {ok, fetched, present, in_place, left{result: state},
+                               #  failed{id: why}, inputs, warnings}
+lc status --files --json       # {files[{path, ids, key, sources, mounts, routes,
+                               #  availability, verification}]}
 lc publish --check --json      # {ok, published, target, visibility, store, confirmed,
                                #  unsent, unpushed, uncommitted, warnings, …}
 lc init --json                 # {converged, created, repaired, unchanged, blocked, warnings}
@@ -273,10 +284,17 @@ reads to pick the work up.
   cloning carries neither the environment nor the git-annex setup the
   project needs to store its files. Then `lc fetch` brings the bytes you
   want to read.
-- **Large files are already handled.** `data/` and `results/` are taken
-  care of by config the project carries, so plain `git add` / `git commit`
-  is right anywhere in the tree. Never run a git-annex command yourself:
-  `lc fetch` reads bytes, `lc publish` sends them.
+- **Large files are already handled, but data comes in through
+  `lc register`.** Config the project carries sends what is under `data/`
+  and `results/` to git-annex, so `git add` / `git commit` of your code and
+  spec is right anywhere in the tree. A data file is the exception: register
+  it from its URL or its path (`references/data.md`). Never run a git-annex
+  command yourself. `lc register` pins, `lc fetch` reads bytes, `lc publish`
+  sends them.
+- **A registered file may be an empty link outside `lc`.** `cat
+  data/raw.fits` can fail with `No such file or directory` while a recipe
+  reads it fine: the bytes sit in their archive, not in this clone. Read it
+  through `lc run`, or open the original path.
 - **`git push` is not publishing.** It sends commits without their bytes,
   and every clone then sees those results as `missing`: share with
   `lc publish`; take others' work in with `git pull`.
@@ -291,8 +309,9 @@ reads to pick the work up.
 - **`pip install` reaches nothing.** The lock is the environment: `uv add`.
 - **Don't re-interview on resume.** The spec and `AGENTS.md` already answer
   the scoping questions; summarize state and ask what is *next*.
-- **Eight verbs, and `--help` is the authority.** `init`, `status`,
-  `materialize`, `run`, `fetch`, `publish`, `build`, and `compute`
+- **Nine verbs, and `--help` is the authority.** `init`, `status`
+  (`--files` for file pins and where they are read from), `materialize`,
+  `run`, `fetch`, `register`, `publish`, `build`, and `compute`
   (`resources`, `launch`, `status`, `down`). Results are selected by target
   (`fit`, `fit#robust`), not by a flag: there is no `--universe`, no
   `--force`, no `--verbose`, no `--jobs` (concurrency is the cluster's), no

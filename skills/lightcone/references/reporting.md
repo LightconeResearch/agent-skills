@@ -104,7 +104,7 @@ label made from the path, so the sentence reads on:
 
 That reads as ordinary prose, so a typo'd or renamed id can sit in a report
 indefinitely. After renaming anything, grep the report for the old id, and
-check the ids you reference against `uvx astra-tools@0.3.0rc4 info`.
+check the ids you reference against `uvx astra-tools@0.3.0rc5 info`.
 
 ## Paths
 

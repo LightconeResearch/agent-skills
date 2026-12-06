@@ -68,7 +68,7 @@ json_escape() {
     escaped=${s//[$lo-$hi]/}
 }
 
-report=$(NO_COLOR=1 TERM=dumb uvx astra-tools@0.3.0rc4 validate 2>/dev/null)
+report=$(NO_COLOR=1 TERM=dumb uvx astra-tools@0.3.0rc5 validate 2>/dev/null)
 rc=$?
 
 if [ "$rc" -eq 0 ]; then

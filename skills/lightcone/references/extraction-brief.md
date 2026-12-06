@@ -43,7 +43,7 @@ written exactly as `astra.yaml` writes them:
 echo '[
   {"quote": {"exact": "…", "prefix": "…", "suffix": "…"}, "location": {"value": "page=5"}},
   {"quote": {"exact": "…", "prefix": "…", "suffix": "…"}, "location": {"value": "page=12"}}
-]' | uvx astra-tools@0.3.0rc4 paper verify-quotes "<DOI>"
+]' | uvx astra-tools@0.3.0rc5 paper verify-quotes "<DOI>"
 ```
 
 Add `--version N` for an arXiv paper. The result is a JSON list in the same
@@ -96,7 +96,7 @@ write it into `astra.yaml` yourself.
 The rest of that shape is ASTRA's own, reproduced here so you need nothing
 but this file: the insight's id is its key, and neither an insight nor its
 evidence carries an `id` field. If a field is ever rejected downstream, the
-authority is `uvx astra-tools@0.3.0rc4 spec insight` (and `spec evidence`),
+authority is `uvx astra-tools@0.3.0rc5 spec insight` (and `spec evidence`),
 which is served in sync with the validator — not this copy.
 
 ## Rules

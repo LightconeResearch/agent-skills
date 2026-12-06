@@ -18,9 +18,12 @@ the inputs, outputs, and every consequential methodological decision — with
 its reasoning — at the level needed to make the scientific claims verifiable
 and reproducible. The goal is to make the full decision space explicit, so
 that alternative defensible choices can be systematically explored (as
-*universes*) rather than silently baked in. An analysis can declare others
-and read their elements by address (`stage.output3`); a declared analysis is
-a folder with its own `astra.yaml`, of exactly the same shape.
+*universes*) rather than silently baked in. The analysis is the one at the
+top of its git repository. It can declare **sub-analyses**, folders below it
+with their own `astra.yaml`, and read their elements by address
+(`stage.output3`). A sub-analysis is a part of the analysis, not an
+analysis of its own: only the top has universes, and its universes set the
+sub-analyses' decisions too.
 
 A **runner** (such as `lc`) builds each result from committed files and writes
 a **record** of how it was made; `astra` validates, shows, and checks results
@@ -83,17 +86,25 @@ still fail for reasons outside it:
   `path: data/catalog.csv` *and* `git add data/catalog.csv` — staged is
   enough to validate. It sits in the analysis's own folder, outside
   `results/` and `.astra/` (the runner's) and outside any folder below with
-  its own `astra.yaml`. A large-file pointer (git-annex, Git LFS) stands in
-  for the bytes. Data that is downloaded, or lives elsewhere, is not an
-  input: it comes in as an output built once whose recipe gets it.
+  its own `astra.yaml` (`MISPLACED_INPUT`). A large-file pointer (git-annex,
+  Git LFS) stands in for the bytes, so a file whose bytes live elsewhere (a
+  URL, an archive on a shared disk) is still an input once a pointer to it
+  is tracked. Making that pointer is the runner's job: under `lc`,
+  `lc register` (the lightcone skill). Data a command produces, such as an
+  API query, is an output built once whose recipe runs it.
 - **Every output but a switch has `type`, `format` and `recipe.command`.**
   `format` is the file extension of its result, without the dot.
-- **Universes are entries of `universes:` in `astra.yaml`.** There is no
-  `universes/` folder, no decision `default`, and nothing generates a
-  universe: write a `baseline` selecting an option for every decision it
-  uses, and derive variants from it (`derived_from: baseline`), setting only
-  what changes. A universe sets every decision it uses (`MISSING_DECISION`)
-  and only those it uses on some branch (`UNUSED_DECISION`).
+- **Universes are entries of `universes:` in the top `astra.yaml`.** There
+  is no `universes/` folder, no decision `default`, and nothing generates a
+  universe: write a `baseline` selecting an option for **every** decision of
+  the analysis and its sub-analyses (`stage.cut: strict` by address), even
+  one nothing in that universe reads (`MISSING_DECISION`). Derive variants
+  from it (`derived_from: baseline`), setting only what changes. A
+  sub-analysis has no universes of its own.
+- **Switches are their own map.** An entry of `switches:` has a `decision`
+  and `cases` (`<option>: <address>`), and is read like an output wherever
+  it is listed in `inputs`: in each universe, as the case its decision
+  selects there. It makes nothing and has no recipe.
 
 ## Results, pins and records
 
@@ -101,17 +112,26 @@ An output is **built per universe** if it lists `decisions`, or reads,
 without a pin, a switch or an output built per universe; otherwise it is
 **built once**. Its result lands at `results/<universe>/<id>.<format>`, or
 `results/<id>.<format>` when built once, and its record at
-`.astra/records/<universe>/<id>.json` (`.astra/records/<id>.json`). A
+`.astra/records/<universe>/<id>.<format>.json`
+(`.astra/records/<id>.<format>.json`), both beside the recipe: a
+sub-analysis's in its own folder. A result's id is its pinned address from
+the top: `fit#robust`, `stage.fit#robust`, or `stage.fit` for a
+sub-analysis's output built once. A
 reference ending in a **pin**, `#` and a universe's id (`fit#robust`), reads
 the result of that universe only: that is how an output built once compares
 universes, and how a finding says which universe's result it rests on.
 Placeholders name entries exactly as listed, pins included:
 `{inputs.fit#robust}`.
 
-`uvx astra-tools@x.y.z status` gives each planned result's record status —
-`unchanged`, `stale` (something it is made from changed since its record's
-commit) or `missing` — its bytes, `present` or `absent`, and why; then each
-evidence with the status of what it cites. A result is made from its
+`uvx astra-tools@x.y.z status` gives each result that has a record its
+record status — `unchanged`, `stale` (something it is made from changed
+since its record's commit) or `missing` — its bytes, `present` or `absent`,
+and why; then each evidence with the status of what it cites. Results with
+no record are only counted on the last line: `--all` lists them too, as
+`missing`. Inputs are compared by content, through what stands in for
+them: a Git LFS pointer or a SHA-256 git-annex key gives the hash, but a key
+of another backend (DataLad's default MD5E) does not, so what reads such an
+unfetched input is `stale` until it is fetched. A result is made from its
 output's command, inputs in order and their content, decisions and the
 options selected, format, and the results it reads. Code is recorded, not
 compared: an edited script stales nothing until a rebuild gives other bytes.
@@ -202,7 +222,7 @@ uvx astra-tools@x.y.z guide                                   # Full agent brief
 uvx astra-tools@x.y.z spec [TERM|--full]                      # Schema reference (see above)
 uvx astra-tools@x.y.z info [-d|-i|-o]                         # The analysis as it resolves, its universes and declared analyses
 uvx astra-tools@x.y.z view UNIVERSE                           # What one universe builds, commands expanded
-uvx astra-tools@x.y.z status                                  # How each result and evidence stands against its record
+uvx astra-tools@x.y.z status [--all]                          # How each built result (--all: every one) and evidence stands
 uvx astra-tools@x.y.z history timeline|lineage|get|find ADDR  # A result's records through git history
 uvx astra-tools@x.y.z paper add DOI [--version N] [--pdf F]   # Cache a paper (arXiv downloads; anything else needs --pdf)
 uvx astra-tools@x.y.z paper list                              # List cached papers

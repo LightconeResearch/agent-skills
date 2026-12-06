@@ -3,10 +3,12 @@
 Read this when the user wants to put the project online, share it with
 collaborators, work from a clone, or take in someone else's work.
 
-The project itself is the publishable object — its commits on GitHub, and
-the bytes of its data and results in a **store** of their own, since GitHub
-holds git and not what git-annex keeps. There is no export step and no
-bundle. One verb converges it: `lc publish`.
+The project itself is the publishable object — its commits on GitHub, the
+bytes of its annexed results in a **store** of their own, since GitHub
+holds git and not what git-annex keeps, and, for each input, a read route a
+clone can use: git, a URL or an SSH archive the input was registered with
+(`references/data.md`). The store holds results only, never inputs. There
+is no export step and no bundle. One verb converges it: `lc publish`.
 
 - [The two choices that are never yours](#the-two-choices-that-are-never-yours)
 - [Publishing for the first time](#publishing-for-the-first-time)
@@ -53,6 +55,18 @@ can be asked (headless, CI), leave the project offline.
 A commit with `stale` or `missing` results publishes as it is, and says so;
 materialize first when the user wants what they share to be current.
 
+**Every input a result reads needs a read route** — the inputs of the
+current commit, and those of the commits that made each published result.
+`lc publish --check` lists each with the routes it reached (`inputs` in its
+JSON). It refuses one with none, `needs <key>: no advertised read route`,
+or one whose addresses all failed. The fix is never to send the input to the
+store: register a URL or an `--ssh` address for it on the same path
+(`references/data.md`), or, for a small file that exists only here, keep it
+in git. A file that was merely `git add`ed under `data/` is the usual case.
+Where its only copy is on the user's machine, where it should live is their
+call. A route that answers but serves other bytes passes the check. The
+reader then refuses those bytes against the pin.
+
 ## Publishing again
 
 `lc publish`, with no URL, whenever there is something new: it publishes to
@@ -90,7 +104,8 @@ lc fetch                                  # every current result's bytes; or nam
   `lc publish` from a clone that holds the bytes sends them — but `git push`
   is not how a project is shared.
 - **Any git-annex command** (`git annex get`, `push`, `sync`, `copy`,
-  `enableremote`, `verifyremote`). `lc fetch` and `lc publish` own every
-  data movement; `git annex sync` merges and `push` can drop.
+  `enableremote`, `verifyremote`, `addurl`, `registerurl`, `import`,
+  `initremote`). `lc register`, `lc fetch` and `lc publish` own every data
+  movement; `git annex sync` merges and `push` can drop.
 - **Confirming a store, choosing visibility, or choosing where data lives**
   on your own.

@@ -69,10 +69,13 @@ outputs:
       command: curl -fsSL https://example.org/catalog.fits -o {output}
 ```
 
-Where the bytes cannot be fetched by a command (a file on a shared disk, say),
-copy the file into the analysis's folder (`data/` by convention) and track it;
-a large-file tool keeps it out of git's own history. Ask the user which: a
-recipe that downloads depends on the source staying up.
+Or keep it an input, under its id, by tracking a pointer to its bytes at a
+path in the analysis's folder (`data/` by convention): a large-file tool
+keeps the bytes out of git's history, and where they stay (the URL, a
+shared disk) is its business. The runner usually makes that pointer: under
+`lc`, `lc register <url-or-path> data/<name>`. Ask the user which. A recipe
+that downloads depends on the source staying up and is remade if it
+changes; a pinned input is refused if its bytes change.
 
 ## Outputs
 
@@ -83,7 +86,7 @@ recipe that downloads depends on the source staying up.
 | no `recipe`, or `recipe` without `command` | required: `recipe.command`. An output nothing makes is not an output — write its recipe, or drop it |
 | `recipe.container:` | removed: the environment is the runner's |
 | `from:` | removed: read another analysis's output by address in `inputs` |
-| `when:` | removed: an output exists in a universe when what it reads is built there. Read the conditional thing through a **switch** on the gating decision, whose `cases` name it only for the options where it exists (`uvx astra-tools@x.y.z spec output`) |
+| `when:` | removed: an output exists in a universe when what it reads is built there. Read the conditional thing through a **switch**, an entry of `switches:` with the gating `decision` and `cases` naming it only for the options where it exists (`uvx astra-tools@x.y.z spec switch`) |
 
 Placeholders keep their meaning — `{output}`, `{inputs}`,
 `{inputs.<entry>}`, `{decisions.<entry>}` — and each names an entry of the
@@ -99,7 +102,8 @@ included (`{decisions.cleaning.cut}`, `{inputs.fit#robust}`).
 | `excluded: false` | removed |
 | option `label:` required | optional, as every label now is |
 | `from:` (a parent's decision) | removed: declare the analysis that holds it and name it by address (`decisions: [parent.method]`, `{decisions.parent.method}`) |
-| `when:` | removed: a decision is in play in a universe only when something built there uses it — model the condition with a switch, as for outputs |
+| `when:` | removed: every universe sets every decision; model what depends on it with a switch, as for outputs |
+| `requires:` / `incompatible_with:` on an option | removed: write only the universes that make sense |
 
 ## Universes
 
@@ -109,10 +113,10 @@ included (`{decisions.cleaning.cut}`, `{inputs.fit#robust}`).
 | a universe generated from the decisions' defaults | keep it, written out: it is now the only record of those choices |
 | `analyses:` / presets inside a universe | flat keys by address: `stage.method: robust` |
 
-A universe now sets every decision it uses and **only** those it uses on
-some branch — an old universe that listed every decision of the file may
-fail `UNUSED_DECISION`. Let variants inherit from the baseline with
-`derived_from: baseline` and set only what they change.
+A universe now sets **every** decision of the analysis and its
+sub-analyses, even one nothing it builds reads (`MISSING_DECISION`). Let
+variants inherit from the baseline with `derived_from: baseline` and set
+only what they change.
 
 ## Insights and evidence
 
@@ -130,11 +134,12 @@ cached there by an older astra need `paper add` again. Then run
 `uvx astra-tools@x.y.z validate --verify-evidence`: 0.1 checks a quote on
 the page its location gives, so a quote that passed before can fail now.
 
-## Sub-analyses become declared analyses
+## Sub-analyses become declared folders
 
 Inline `analyses:` entries are no longer part of the file. Each becomes a
-folder with its own `astra.yaml` (`spec_version`, its inputs, outputs and
-decisions), declared from the parent and read by address:
+folder below the top with its own `astra.yaml` (`spec_version`, its inputs,
+outputs and decisions, and no universes), declared from the parent and read
+by address:
 
 ```yaml
 analyses:
@@ -149,9 +154,9 @@ outputs:
   (`parent: {path: ..}`) and the address `parent.x`.
 - A re-exported output becomes a direct read by address; evidence that cited
   it cites the declared analysis's output.
-- The parent's universes set a declared analysis's decisions by address
-  (`cleaning.cut: strict`); once one universe does, every universe sets the
-  ones it uses.
+- The parent's universes set a sub-analysis's decisions by address
+  (`cleaning.cut: strict`), every one of them in every universe. Its
+  results and records land in its own folder (`cleaning/results/…`).
 - A sub-analysis with no decisions of its own and nothing reusable was only
   passing data through: fold its recipes into the parent instead.
 

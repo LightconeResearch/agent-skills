@@ -61,11 +61,14 @@ Stage banner: **ANALYSIS STRUCTURE**
   wanted to be two files into two outputs. Its `recipe.command` is required
   too; while scoping, write the command the script will be called with — the
   script itself comes later.
-- **Inputs are files in the project.** Each is one file under `data/`,
-  declared by `path` and committed (`git add` it — ASTRA does not validate
-  an input git does not track). Data that is downloaded, or lives elsewhere
-  on a shared filesystem, is not an input: it becomes an output built once
-  whose recipe fetches it, or the user copies it into `data/`. Ask which.
+- **Inputs are files at paths in the project.** Each is one file under
+  `data/`, declared by `path`. Ask where each comes from, since that decides
+  how it comes in (`references/data.md`). A file at an HTTPS URL is
+  registered by its URL, and a file on a disk outside the project by its
+  path, left where it is: `lc register <url-or-path> data/<name>`. A small
+  hand-made file stays in git. A file a command makes, such as an API query,
+  is an output built once. Don't copy a dataset into `data/` and `git add`
+  it: it then has no read route and the project cannot be published.
 
 Update `astra.yaml` with `inputs` and `outputs`.
 

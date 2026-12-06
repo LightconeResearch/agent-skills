@@ -22,12 +22,12 @@ in place.
 
 | Outcome | What it means | Remedy |
 |---|---|---|
-| Nothing on PATH | The CLI was never installed | `uv tool install lightcone-cli==0.6.0rc2` |
-| A version below the floor | Its commands or behavior may differ from the release this skill expects | `uv tool install lightcone-cli==0.6.0rc2` |
+| Nothing on PATH | The CLI was never installed | `uv tool install lightcone-cli==0.6.0rc3` |
+| A version below the floor | Its commands or behavior may differ from the release this skill expects | `uv tool install lightcone-cli==0.6.0rc3` |
 | A version above the floor | Nothing. Newer is fine | — |
-| `lc` runs but reports no version | A broken install, or some other `lc` shadowing it — check `type lc` | `uv tool install --force lightcone-cli==0.6.0rc2` |
+| `lc` runs but reports no version | A broken install, or some other `lc` shadowing it — check `type lc` | `uv tool install --force lightcone-cli==0.6.0rc3` |
 | `lc` not found right after installing | uv put it in `~/.local/bin`, which is not on PATH | `uv tool update-shell`, or check for a shell alias with `type lc` |
-| `git-annex is required … and is not on PATH` | git-annex installs with `lc`; this install lost it | `uv tool install --force lightcone-cli==0.6.0rc2` |
+| `git-annex is required … and is not on PATH` | git-annex installs with `lc`; this install lost it | `uv tool install --force lightcone-cli==0.6.0rc3` |
 
 Who runs it: offer and wait where a person can answer, act and report where
 none can. Never install or upgrade unasked — it is the user's machine, and
@@ -47,8 +47,8 @@ the engine it was launched with. A project made with an `lc` older than
   every verb that reads the analysis refuses one that breaks an ASTRA rule,
   `lc status` included, and lists ASTRA's diagnostics, each at its line. Fix
   the spec (the astra skill), never `lc`. The commonest after an edit:
-  `INPUT_NOT_TRACKED` — a newly declared input's file is not in git yet;
-  `git add` it.
+  `INPUT_NOT_TRACKED`: a newly declared input's file is not in git yet.
+  Register it, or for a small hand-made file `git add` it (`references/data.md`).
 - **`uncommitted changes in …`** — every result is committed with the code
   that produced it, so a run starts only from a clean tree. Commit your
   edits; the refusal itself separates files to commit from what `lc` wrote
@@ -97,9 +97,10 @@ blocked.
   reaches nothing a recipe sees.
 - **`cannot read <path>`, reading outside the project** → the read set is
   the project tree, the environment and the OS. A data file belongs in the
-  project: commit it under `data/` and declare it as an input, listed in the
-  `inputs` of the output that reads it. Data a recipe downloads is an output
-  of its own, built once.
+  project: `lc register <its-path-or-url> data/<name>` (it stays where it
+  is), and declare it as an input, listed in the `inputs` of the output that
+  reads it (`references/data.md`). Data a command makes is an output of its
+  own, built once.
 - **`Permission denied` writing a relative path** → the cwd is the
   analysis's folder and the tree is read-only, so `open("chain.npz", "w")`
   is denied wherever the script sits. The writable set is `results/` (a
@@ -170,24 +171,51 @@ is ASTRA's own reason, and it names what changed.
 ## Clones and bytes
 
 `data/` and `results/` are backed by **git-annex**, already configured by the
-project: a `git add` anywhere under either directory writes the file's bytes
-into the annex and commits a small pointer in their place, which is how a
-repository holds results and datasets without swelling. That configuration is
-the whole interface — plain `git add` / `git commit` from anywhere in the tree
-does the right thing. **Never run a git-annex command**: `lc fetch` brings
-bytes into a clone and `lc publish` sends them out (`references/publishing.md`).
+project: git holds a small pointer pinned to each file's bytes, which is how a
+repository holds results and datasets without swelling. Plain
+`git add` / `git commit` of code and spec does the right thing from anywhere in
+the tree. **Never run a git-annex command**: `lc register` pins an input to
+where its bytes live (`references/data.md`), `lc fetch` brings bytes into a
+clone and `lc publish` sends results out (`references/publishing.md`).
+`lc status --files [path…]` shows, offline, each file's pin, where it was
+registered from, its read routes and whether this machine can read it.
 
 - **A `git add` that fails on a filter** — the project's file storage is
   not set up in this working tree. In a fresh clone, `lc init` is the
   answer; if it persists, the install is broken and the user repairs it
-  with `uv tool install --force lightcone-cli==0.6.0rc2`. Do not commit past
+  with `uv tool install --force lightcone-cli==0.6.0rc3`. Do not commit past
   such an error: the file would go into history in the wrong form.
 - **`the content is not in this clone`**, or a result `unfetched` — the
   pointer is here but the bytes are not. `lc fetch <id>` brings a result or
   an input; `lc materialize` fetches by itself what its recipes read.
-- **Content kept by Git LFS or DVC** — `lc` fetches only what git-annex
-  keeps, and refuses before anything runs; the refusal names the command
-  that fetches the rest (`git lfs pull`; for DVC, `dvc pull`).
+- **`No such file or directory` on a registered input, outside `lc`** — its
+  bytes are in its archive, not this clone, and the project path is a link
+  to nothing. Expected: recipes and `lc run` read it. `lc fetch <id>`
+  checks a mounted file in place (`in_place`) or downloads the rest.
+- **A registered input that will not read** — a read checks the bytes
+  against the pin, so an original that was moved, edited or replaced is
+  refused, as is a URL that now serves something else. `lc status --files
+  <path>` shows the `sources`, `mounts` and `routes` lc knows. The fix is the
+  original bytes back, or a new registration at a new path
+  (`references/data.md`, *Replacing an input*), which makes what reads it
+  `stale`.
+- **`lc register` refusals** — `… must name a file inside the project`:
+  `PROJECT_PATH` is relative to the project and not under `.git` or
+  `.lightcone`. `… is inside the project; register an external source`:
+  the source is already a project file. `… is occupied or has local
+  edits`: the path is tracked already, or in the middle of a `git rm`.
+  `… has a different size` / `… already pins …`: a different file onto a
+  registered path. Use a new path. `needs one durable SSH holder`: pass
+  `--ssh HOST:/PATH` to the producer's repository. `register a direct HTTPS
+  file URL without embedded credentials`: `https` only, with no login in
+  the URL. `git-annex is not set up in this clone`: `lc init`.
+- **Content kept by Git LFS** — `lc` fetches only what git-annex keeps,
+  and refuses before anything runs; the refusal names the command that
+  fetches the rest (`git lfs pull`). ASTRA no longer reads DVC files at all.
+- **An input's results `stale` in a clone only** — its git-annex key gives
+  no SHA-256 (DataLad's default MD5E), so nothing can be compared until its
+  bytes are here: `lc fetch <id>`, or the next run fetches it and makes them
+  again. `--check` gives the reason.
 
 ## Compute and clusters
 

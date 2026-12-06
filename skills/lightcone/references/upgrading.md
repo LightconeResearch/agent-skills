@@ -47,11 +47,14 @@ Keep every id. What only a Lightcone project brings to it:
   it is now the only record of those choices.
 - **Inputs must be files in the project.** The old sandbox let a recipe
   read a declared `source:` anywhere; this one reads only the project tree.
-  An input already under `data/` keeps its file: `source:` → `path:`. One
-  outside the project either moves in — copy it under `data/` and `git add`
-  it, which puts its bytes in the project's annex (mind the size) — or
-  becomes an output built once whose recipe downloads it, under the same id.
-  Ask the user which.
+  An input already under `data/` keeps its file: `source:` → `path:`. The
+  store now takes results only, so where `lc publish --check` reports such
+  an input with `no advertised read route`, register its original URL or
+  location on a new path (`references/data.md`), or keep it in git if it is
+  small. One
+  outside the project is registered where it is:
+  `lc register /its/path data/<name>`, or `lc register <url> data/<name>`
+  for one that was downloaded, then `path: data/<name>` under the same id.
 - **Every output needs a recipe.** An output the old `lc status` listed as
   `no recipe` needs its `recipe.command` now, or has to go.
 - **Authors** are no part of ASTRA 0.1: move them to `myst.yml`
@@ -61,7 +64,7 @@ Keep every id. What only a Lightcone project brings to it:
   advice is unchanged all the same — keep the analysis flat unless a part is
   a genuine unit of its own.
 
-Validate as you go: `uvx astra-tools@0.3.0rc4 validate`. An input that is not
+Validate as you go: `uvx astra-tools@0.3.0rc5 validate`. An input that is not
 yet tracked fails `INPUT_NOT_TRACKED` until you `git add` it.
 
 ## 2. Clear what the old engine left
@@ -82,7 +85,7 @@ writes it back.
 
 ```bash
 lc init                              # repairs .gitattributes, restores results/README.md
-uvx astra-tools@0.3.0rc4 validate
+uvx astra-tools@0.3.0rc5 validate
 git add astra.yaml .gitattributes results/README.md data/ && git commit -m "Upgrade to ASTRA 0.1"
 ```
 
@@ -96,7 +99,7 @@ anything; removing it is tidy but optional. Add by path — never
 
 `lc status` now lists every result `missing`; `lc materialize --check` shows
 the plan, each with ASTRA's reason (`no record is at
-.astra/records/<universe>/<id>.json`). Confirm the compute with the user, get
+.astra/records/<universe>/<id>.<format>.json`). Confirm the compute with the user, get
 a cluster, and `lc materialize <cluster>` (SKILL.md, *Get a cluster*). Done
 when `lc materialize --check` passes and the results you noted before are
 back — targets are spelled `fit` and `fit#baseline` now, not
@@ -125,10 +128,11 @@ back — targets are spelled `fit` and `fit#baseline` now, not
 |---|---|
 | `lc status`: `current` / `behind` / `stale` / `no recipe` | `ok` / `behind` / `stale` / `missing`, and `unfetched` on what a remote holds |
 | target `robust/fit` | target `fit#robust` (`fit` for every universe) |
-| `results/<u>/.<id>.manifest.json`, `lc`'s own run record | `.astra/records/<u>/<id>.json`, ASTRA's record, in git |
+| `results/<u>/.<id>.manifest.json`, `lc`'s own run record | `.astra/records/<u>/<id>.<format>.json`, ASTRA's record, in git |
 | an output built in every universe | an output with no decisions, reading nothing per universe, is built once: `results/<id>.<format>` |
 | `universes/*.yaml`, decision `default:` | `universes:` in `astra.yaml`; no defaults |
-| input `source:` anywhere the recipe could read | input `path:` to a file committed in the project |
+| input `source:` anywhere the recipe could read | input `path:` to a file in the project: `lc register` it from its URL or its place on disk, or keep a small one in git |
 | editing a declared script stales its outputs | still true; an undeclared script's edit stales nothing — `--refresh` its results |
 | license + `lc materialize` → `ro-crate-metadata.json` | `lc publish` → GitHub plus a data store |
 | `git annex get` for bytes | `lc fetch`; no git-annex command, ever |
+| the store held data and results | the store holds results; each input needs a read route (URL, SSH archive, or git) |

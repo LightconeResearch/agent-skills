@@ -68,7 +68,7 @@ if ! command -v uvx &>/dev/null; then
     exit 0
 fi
 
-summary=$(NO_COLOR=1 TERM=dumb uvx astra-tools@0.3.0rc4 info 2>/dev/null)
+summary=$(NO_COLOR=1 TERM=dumb uvx astra-tools@0.3.0rc5 info 2>/dev/null)
 rc=$?
 
 if [ "$rc" -eq 0 ]; then
