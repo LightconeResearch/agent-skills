@@ -107,8 +107,9 @@ back — targets are spelled `fit` and `fit#baseline` now, not
 
 ## 5. The report, the notes, sharing
 
-- **The report** (`references/reporting.md`): pin MySTRA to a release that
-  reads ASTRA 0.1 in `myst.yml`; evidence is addressed by index
+- **The report** (`references/reporting.md`): in `myst.yml`, pin MySTRA and
+  the ASTRA theme to releases that read ASTRA 0.1. `lc init` leaves an
+  existing `myst.yml` as it is. Evidence is addressed by index
   (`findings.sig.0`), not by id; the page's universe is the first one
   written in `astra.yaml`, not the first file in `universes/`; `{astra:ref}`
   is gone — a block's `:label:` and MyST's `{ref}` replace it. Build it and
