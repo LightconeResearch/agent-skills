@@ -18,6 +18,37 @@ rule: **edit the source, then regenerate.** Never hand-edit a generated file.
 | `plugins/**` | Per-plugin dirs — self-contained copies, tool pins substituted | ⚙️ generated |
 | `manifest.json` | Skill/plugin registry | ⚙️ generated |
 
+## Branches and releases
+
+Two long-lived branches, each an install channel:
+
+- **`main`**: the stable release. It's the default branch, so it's what
+  `marketplace add LightconeResearch/agent-skills` installs.
+- **`preview`**: the next release. Users who opt in follow it with
+  `#preview` (Claude Code) or `--ref preview` (Codex); see the README.
+
+Work on a feature branch and open the PR **against `preview`, not `main`**.
+GitHub proposes `main` because it's the default branch, so pass
+`gh pr create --base preview`. Bump the plugin versions in that PR (see
+[Add or change a plugin](#add-or-change-a-plugin)): merging it is what ships
+the change to preview users.
+
+To release, open a PR from `preview` into `main` and merge it unchanged. Stable
+users then receive the version numbers `preview` already carries, even when
+that skips numbers they never saw. Tag the merge if you want a named release.
+
+Never commit directly to `main`. A fix for stable goes through `preview` and is
+released like anything else. This keeps `main` an ancestor of `preview`, and
+keeps every version number tied to one content.
+
+Both branches keep the marketplace name `lightcone-research` and plain
+`x.y.z` plugin versions, with no `-beta` suffixes. Neither harness reads
+ordering or pre-release meaning into a version. Claude Code updates when the
+version string differs from the installed one, even if it's "lower", and
+Codex re-copies the plugin on `marketplace upgrade` either way. A second
+marketplace name would only be a difference that every release PR has to
+undo.
+
 ## Add a skill
 
 1. Create `src/skills/<name>/SKILL.md` with frontmatter:

@@ -117,6 +117,51 @@ Open **Plugins** from the arrow beside **Create**, then search for and install
 
 </details>
 
+## 🧪 Preview channel
+
+`main` is the stable release, and what the commands above install. The
+`preview` branch carries the next release ahead of time: changes land there
+first and reach `main` once they hold up. It may expect pre-release versions of
+`astra-tools` and `lightcone-cli`.
+
+To follow it, register the marketplace from the `preview` branch. Both
+branches use the same marketplace name, `lightcone-research`, so remove the
+stable one first; removing it also uninstalls its plugins.
+
+<details>
+<summary><b>Claude Code</b></summary>
+
+```bash
+claude plugin marketplace remove lightcone-research
+claude plugin marketplace add 'LightconeResearch/agent-skills#preview'
+claude plugin install lightcone@lightcone-research
+
+# Later, pick up new preview changes (then restart the session)
+claude plugin marketplace update lightcone-research
+claude plugin update lightcone@lightcone-research
+```
+
+</details>
+
+<details>
+<summary><b>Codex CLI</b></summary>
+
+```bash
+codex plugin marketplace remove lightcone-research
+codex plugin marketplace add LightconeResearch/agent-skills --ref preview
+codex plugin add lightcone@lightcone-research
+
+# Later, pick up new preview changes
+codex plugin marketplace upgrade lightcone-research
+```
+
+</details>
+
+To go back to stable, run the same three commands without `#preview` or
+`--ref preview`. The `lc` CLI is installed separately and doesn't switch back
+with the plugin, so also reinstall the `lightcone-cli` version the stable
+plugin asks for.
+
 ## 🧰 Skills-only install (any agent)
 
 The skills alone also install into [many more agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md)
