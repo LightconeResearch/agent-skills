@@ -103,7 +103,8 @@ Then `npm run build && npm test`.
 ## Tool pins
 
 Skills and hooks that invoke a CLI tool do it through a version-pinned `uvx`
-run, and the version is **templated**, never written by hand:
+run (or `npx` for an npm package, like `@lightcone-research/studio`), and
+the version is **templated**, never written by hand:
 
 - **Canonical sources use the literal placeholder** `x.y.z` — e.g.
   `uvx astra-tools@x.y.z validate astra.yaml`. A concrete version in

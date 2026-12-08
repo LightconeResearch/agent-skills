@@ -29,7 +29,8 @@ function filesUnder(relDir) {
 
 // --- Tool pins -------------------------------------------------------------
 // Each plugin may declare `tools: { <name>: <version> }` — the CLI tools its
-// skills and hooks invoke via `uvx <name>@<version>`. Canonical src/skills/
+// skills and hooks invoke via `uvx <name>@<version>` (or, for an npm
+// package such as the studio, `npx <name>@<version>`). Canonical src/skills/
 // and src/hooks/ never carry a concrete version: they write the literal
 // `@x.y.z` placeholder, and the build substitutes each bundling plugin's
 // EFFECTIVE pins — merged over its dependency closure, own entries win — when
@@ -57,7 +58,7 @@ export const SPEC_FIELDS = new Set([
 // A tool invocation whose placeholder survived pin substitution (the tool name
 // sits right before the separator — prose mentions of "@x.y.z" don't match).
 export const UNPINNED_RE = /[A-Za-z0-9_-]+(?:@|==)x\.y\.z/;
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function declaredTools(plugin) {
   return Object.fromEntries(

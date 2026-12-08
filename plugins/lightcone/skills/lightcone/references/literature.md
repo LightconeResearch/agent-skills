@@ -73,4 +73,7 @@ to a summary with ids.
 ## Review
 
 Confirm or set each decision's `default`, keep the option structure and its
-evidence links, and drop any decision the user rejects.
+evidence links, and drop any decision the user rejects. Go through them one
+at a time in the studio, linking each decision as you reach it
+(`#/overview?decision=<ref>`, `references/studio.md`): the user then reads
+its options and the quoted evidence behind them in place.

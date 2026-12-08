@@ -27,16 +27,17 @@
     },
     {
       "name": "lightcone",
-      "version": "0.0.12",
-      "description": "Companion for working on a Lightcone project — an ASTRA 0.1 analysis (astra.yaml) executed with the `lc` CLI. Covers the project model (a uv project, direct or containerized, stored as a DataLad dataset), the development workflow (allocate a cluster with `lc compute`, probe with `lc run`, integrate recipes, commit, `lc materialize`), recipe resources and GPUs, status interpretation (ok/behind/stale/missing, unfetched) and failure diagnosis, bringing data in with `lc register` (a file by its HTTPS URL, or from elsewhere on the filesystem, left in place), sharing the project with `lc publish` and reading a clone's data with `lc fetch`, and how to engage the user at each phase: interview to scope a brand-new project, orient and summarize when resuming an existing one. Invoke whenever the user wants to start, resume, plan, run, debug, or discuss a Lightcone/ASTRA analysis project. Bundles the `astra` plugin (spec reference, validate-on-save & session-start hooks) — install `lightcone` alone to get the full stack.",
+      "version": "0.0.13",
+      "description": "Companion for working on a Lightcone project — an ASTRA 0.1 analysis (astra.yaml) executed with the `lc` CLI. Covers the project model (a uv project, direct or containerized, stored as a DataLad dataset), the development workflow (allocate a cluster with `lc compute`, probe with `lc run`, integrate recipes, commit, `lc materialize`), recipe resources and GPUs, status interpretation (ok/behind/stale/missing, unfetched) and failure diagnosis, bringing data in with `lc register` (by URL or from a local path), sharing with `lc publish` and reading a clone's data with `lc fetch`, showing decisions and results in the Lightcone studio, and how to engage the user at each phase: interview to scope a brand-new project, orient and summarize when resuming an existing one. Invoke whenever the user wants to start, resume, plan, run, debug, or discuss a Lightcone/ASTRA analysis project. Bundles the `astra` plugin (spec reference, validate-on-save & session-start hooks) — install `lightcone` alone to get the full stack.",
       "skills": [
         "lightcone",
         "feedback"
       ],
       "hooks": "src/hooks/lightcone/hooks.json",
       "tools": {
-        "$comment": "Unlike astra-tools, lightcone-cli is NOT run through uvx: the user installs it once with `uv tool install lightcone-cli==<pin>`, which also puts git-annex on PATH for their own git commands in a project. The pin does double duty — it is the version the install commands name, AND the MINIMUM the SessionStart hook and the skill accept from `lc --version` (newer is fine, so nobody is downgraded). Keep the `==` form in the install commands so they select the version this plugin was written against. Bump this on each release the skill is rewritten against.",
-        "lightcone-cli": "0.6.0rc3"
+        "$comment": "Unlike astra-tools, lightcone-cli is NOT run through uvx: the user installs it once with `uv tool install lightcone-cli==<pin>`, which also puts git-annex on PATH for their own git commands in a project. The pin does double duty — it is the version the install commands name, AND the MINIMUM the SessionStart hook and the skill accept from `lc --version` (newer is fine, so nobody is downgraded). Keep the `==` form in the install commands so they select the version this plugin was written against. Bump this on each release the skill is rewritten against. `@lightcone-research/studio` is different again: an npm package the skill runs as `npx -y @lightcone-research/studio@<pin>` (the browser view of the analysis), so like astra-tools it is fetched at that exact version on use.",
+        "lightcone-cli": "0.6.0rc3",
+        "@lightcone-research/studio": "0.1.0"
       },
       "dependencies": [
         "astra"

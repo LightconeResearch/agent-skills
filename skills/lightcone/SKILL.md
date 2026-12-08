@@ -9,7 +9,8 @@ description: >
   "register a file", "use the catalog at <url>",
   "lc status/materialize/run/fetch/register/publish",
   "lc compute", "launch a cluster", "run on GPUs", "put it on GitHub",
-  "clone the analysis", "upgrade the project". Also use it whenever the
+  "clone the analysis", "upgrade the project", "open the studio", "show
+  me the decisions". Also use it whenever the
   working directory holds an astra.yaml and the user asks to run, re-run,
   fix or interpret an analysis, even if they never say "Lightcone", "ASTRA"
   or "lc". Do NOT use it for the astra.yaml format itself — schema,
@@ -37,6 +38,7 @@ it — each committed with ASTRA's record of how it was made, under `.astra/`.
 | Papers, quotes, prior insights | `references/literature.md`, and `references/extraction-brief.md` per paper |
 | Writing or updating the report | `references/reporting.md` — MyST + `{astra}` references |
 | Sharing, cloning, pulling, publishing | `references/publishing.md` |
+| Showing the user a decision, a result, or universes side by side | `references/studio.md`: the Lightcone studio |
 | Anything about `astra.yaml` itself | the `astra` skill — this one repeats none of it |
 
 ## Before you drive `lc`
@@ -274,6 +276,12 @@ yours (`references/publishing.md`). Keep `AGENTS.md`'s Project Notes
 current: it holds what the spec cannot, and it is what a later session
 reads to pick the work up.
 
+When the user should look at something (a decision, a result, two
+universes that disagree), open it for them in the Lightcone studio and link
+it in your message, rather than describing it at length
+(`references/studio.md`). While scoping, open the studio as soon as the spec
+has inputs and outputs, and keep it open.
+
 ## Gotchas
 
 - **A probe is not a result.** Nothing is done until `lc materialize`
@@ -315,8 +323,9 @@ reads to pick the work up.
   (`resources`, `launch`, `status`, `down`). Results are selected by target
   (`fit`, `fit#robust`), not by a flag: there is no `--universe`, no
   `--force`, no `--verbose`, no `--jobs` (concurrency is the cluster's), no
-  `lc verify`, `lc export` or `lc view`, and no `lc clone`, `lc pull` or
-  `lc push` (`git clone` + `lc init`, `git pull`, `lc publish`).
+  `lc verify`, `lc export` or `lc view` (the Lightcone studio is the viewer:
+  `references/studio.md`), and no `lc clone`, `lc pull` or `lc push`
+  (`git clone` + `lc init`, `git pull`, `lc publish`).
 - **Everything runs through `lc`.** Never invoke the container runtime, the
   sandbox or a job scheduler yourself — `podman run` and friends bypass
   the environment, the isolation and the record, and whatever they write
