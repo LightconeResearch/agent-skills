@@ -15,6 +15,7 @@ import {
   applyPins,
   PIN_PLACEHOLDER,
   UNPINNED_RE,
+  escapeRe,
   PIN_SCAN_EXTS,
   SPEC_FIELDS,
 } from "./lib.mjs";
@@ -99,8 +100,10 @@ for (const p of config.plugins) {
   const toolNames = declaredToolNames(model.config);
   for (const rel of pinScanFiles()) {
     const text = readFileSync(join(ROOT, rel), "utf8");
+    // `(?<!\w)`, not `\b`: a scoped npm name (`@lightcone-research/studio`)
+    // starts with `@`, where `\b` never matches after a space.
     for (const name of toolNames) {
-      for (const [, version] of text.matchAll(new RegExp(`\\b${name}(?:@|==)([\\w.+-]+)`, "g"))) {
+      for (const [, version] of text.matchAll(new RegExp(`(?<!\\w)${escapeRe(name)}(?:@|==)([\\w.+-]+)`, "g"))) {
         if (version.replace(/\.+$/, "") !== PIN_PLACEHOLDER)
           errors.push(
             `${rel}: pins ${name} ${version} — canonical sources write the @${PIN_PLACEHOLDER} placeholder; the version comes from skills.config.json at build time`,

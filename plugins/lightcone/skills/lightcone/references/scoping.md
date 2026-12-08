@@ -70,7 +70,10 @@ Stage banner: **ANALYSIS STRUCTURE**
   is an output built once. Don't copy a dataset into `data/` and `git add`
   it: it then has no read route and the project cannot be published.
 
-Update `astra.yaml` with `inputs` and `outputs`.
+Update `astra.yaml` with `inputs` and `outputs`, validate it, then open the
+Lightcone studio on it (`references/studio.md`). The user sees the analysis
+they just described, and the studio stays open for the rest of scoping:
+from here on, link each decision you discuss.
 
 ## 3. Literature deep dive
 
@@ -109,9 +112,10 @@ Stage banner: **FINALIZING**, and **SPECIFICATION COMPLETE** when done.
    outcome — constraints the user mentioned, avenues considered and
    rejected, data quirks. The spec stays the source of truth for structure,
    decisions and evidence; don't restate it here.
-6. Show a summary table and confirm with the user, and offer to make the
-   project's first commit (the scaffold, the spec, `AGENTS.md` and the data
-   files) — `lc init` left all of it uncommitted. Scoping is done:
+6. Show a summary table and the studio's Overview with the baseline
+   selected (`#/overview?u=universes.baseline`), confirm with the user, and
+   offer to make the project's first commit (the scaffold, the spec,
+   `AGENTS.md` and the data files) — `lc init` left all of it uncommitted. Scoping is done:
    everything needed to carry the work into implementation is now in
    `astra.yaml` and `AGENTS.md`.
 

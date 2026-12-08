@@ -143,6 +143,7 @@ zero-dep and reconciled them to the three-target need.
   each bundling plugin's pin from its `tools` map in `skills.config.json` —
   and open with the **Prerequisites** preflight: confirm the pinned CLI
   resolves, point to the uv install docs if `uvx` is missing, and discover
-  command syntax with `--help` rather than guessing.
+  command syntax with `--help` rather than guessing. An npm tool is pinned
+  the same way: `npx -y @lightcone-research/studio@x.y.z`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full add-a-skill walkthrough.

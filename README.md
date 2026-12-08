@@ -26,6 +26,10 @@ and other compatible agents.
 Some plugins have Python dependencies that install themselves on first use.
 The only prerequisite is `uv`: [https://docs.astral.sh/uv/getting-started/installation/](https://docs.astral.sh/uv/getting-started/installation/).
 
+The `lightcone` plugin can also open the Lightcone studio, a view of the
+analysis in the browser. That needs [Node.js](https://nodejs.org/) 20.19 or
+newer, and the first launch downloads about 250 MB.
+
 ## 🛒 Add the marketplace
 
 One-time setup: register this repository as a plugin marketplace in your
@@ -71,7 +75,7 @@ Open **Plugins** from the arrow beside **Create** and add the
 | Plugin | Skills | Adds |
 |---|---|---|
 | **`astra`** | `astra` | authoring guidance for [ASTRA](#-skills) analysis specs (`astra.yaml`); validate-on-save & session-start hooks |
-| **`lightcone`** | `lightcone`, `feedback`, `astra` | end-to-end guidance for working on a Lightcone project with the `lc` CLI — scoping, implementation, materialization, publishing, and reporting bugs or feedback on the stack as GitHub issues. Bundles the `astra` plugin (skill + hooks), so installing `lightcone` alone gets the full stack — don't install `astra` alongside it |
+| **`lightcone`** | `lightcone`, `feedback`, `astra` | end-to-end guidance for working on a Lightcone project with the `lc` CLI — scoping, implementation, materialization, publishing, showing decisions and results in the Lightcone studio, and reporting bugs or feedback on the stack as GitHub issues. Bundles the `astra` plugin (skill + hooks), so installing `lightcone` alone gets the full stack — don't install `astra` alongside it |
 
 ## 🚀 Install a plugin
 
