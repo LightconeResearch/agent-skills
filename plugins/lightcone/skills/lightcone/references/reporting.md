@@ -48,28 +48,36 @@ whole arrangement exists to prevent.
 
 ## Load a MySTRA that reads ASTRA 0.1
 
-The scaffold loads MySTRA from `…/releases/latest/download/mystra.mjs`.
-GitHub's `latest` skips release candidates, so until MySTRA 0.1.0 is final
-that URL loads v0.0.8, which predates ASTRA 0.1 and cannot read this
-analysis. Pin the first release that does, in `myst.yml`:
+A project scaffolded by the pinned `lc` already has this. Its `myst.yml` pins
+MySTRA v0.1.0rc2 and the ASTRA article theme v0.1.0rc1, the release
+candidates that read ASTRA 0.1. GitHub's `latest` URLs skip release
+candidates, so they would fetch releases from before it.
+
+A project scaffolded by an older `lc` still loads both from `latest`. That
+fetches MySTRA v0.0.8 and an article theme from before MySTRA 0.1, and
+neither can read this analysis. Re-running `lc init` does not fix this,
+because it never rewrites a `myst.yml` that exists. Pin both in `myst.yml`
+yourself:
 
 ```yaml
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc1/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
+site:
+  template: https://github.com/astra-project/astra-theme/releases/download/v0.1.0rc1/astra-article-theme.zip
 ```
 
-The scaffolded ASTRA article theme was last released before MySTRA 0.1. A
-rich theme that cannot decode MySTRA's output falls back to its neutral
-rendering, which stock MyST themes display as they are: if the page looks
-wrong under the article theme, try `site.template: book-theme` before
-debugging references, and tell the user what you changed.
+For several pages with navigation and search, take `astra-book-theme.zip`
+from the same release instead.
 
 ## Preview it
 
 Needs Node ≥ 20 and the MyST CLI (`npm install -g mystmd`, or
-`uv tool install mystmd` — the user's machine, so ask before installing).
-MySTRA needs git on PATH and nothing else; run MyST from the project root.
+`uv tool install mystmd` — the user's machine, so ask before installing or
+upgrading). The ASTRA theme needs MyST 1.11 or newer: with an older one,
+`myst start` and `myst build --html` stop with "App server exited (code 1)
+before becoming ready", so check `myst --version` first. MySTRA needs git on
+PATH and nothing else. Run MyST from the project root.
 
 ```bash
 myst build          # plain build — the one that PRINTS reference diagnostics
@@ -91,20 +99,22 @@ below because the two role families fail differently.
 cannot resolve as MyST errors and warnings, with a file and position, and
 renders a value it cannot read as a visible `⟨value: …⟩` token in the page.
 Run the *plain* `myst build` for this: `myst build --html` and `myst start`
-launch a server whose request log buries those lines. Grep for `⛔️` or read
-the output; the messages do not all contain "error".
+launch a server whose request log buries those lines. Grep for `⛔️` and
+`⚠️`, or read the output. Not every message contains "error".
 
-**2. Check `{astra}` reference ids yourself — they fail quietly.** An inline
-`{astra}` role given a path that does not resolve still renders a plain
-label made from the path, so the sentence reads on:
+**2. Check `{astra}` reference ids yourself — on the page they fail
+quietly.** An inline `{astra}` role given a path that does not resolve still
+renders a plain label made from the path, so the sentence reads on:
 
 ```
 {astra}`outputs.does_not_exist`   →   renders as: does not exist
 ```
 
-That reads as ordinary prose, so a typo'd or renamed id can sit in a report
-indefinitely. After renaming anything, grep the report for the old id, and
-check the ids you reference against `uvx astra-tools@0.3.0rc5 info`.
+The plain `myst build` prints a `⚠️ … rendering a plain label` warning for
+it. Nothing in the page shows the error, and `myst start` buries the warning,
+so a mistyped or renamed id can stay in a report for a long time. After
+renaming anything, grep the report for the old id, and check the ids you
+reference against `uvx astra-tools@0.3.0rc5 info`.
 
 ## Paths
 
@@ -268,8 +278,10 @@ the correct outcome and not something to work around by typing the number.
   (`cleaning.md` → the declared analysis `cleaning`) or an `astra_scope:`
   key in its frontmatter; references still resolve from the root on every
   page.
-- Pin MySTRA to a tag for a build that reproduces, as above. MyST caches the
-  theme under `_build/templates/` and keeps using that copy;
-  `myst clean --templates` fetches it afresh.
+- Keep MySTRA and the theme pinned to tags, as above, so the build can be
+  reproduced. MyST downloads each URL once (the theme into
+  `_build/templates/`), so a new tag is fetched on the next build. A
+  `latest` URL keeps whatever copy it cached first, until
+  `myst clean --templates`.
 - MySTRA is pre-1.0: syntax can change between releases. Where the preview
   or the docs disagree with this file, they win.
