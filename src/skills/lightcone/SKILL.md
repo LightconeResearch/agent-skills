@@ -141,13 +141,9 @@ session.
    `fit#robust` takes one result. Re-running is idempotent, and a rebuild
    that comes out byte-identical stops there instead of remaking what reads
    it. You are done when `lc materialize --check` passes.
-   Several runs can share the checkout at once, each on its own targets:
-   never make a git worktree, clone or copy of the project to run them side
-   by side. Give no two runs the same target. The second computes it for
-   nothing, then stops with "result destinations changed during the run"
-   and keeps its folder under `.lightcone/runs/`; remove that folder once
-   its tasks have stopped. A run builds the commit it started from, so
-   editing while it goes is fine and is left alone.
+   A run executes in an isolated sandbox built from the commit it started
+   from, so you can keep editing and committing the project while it runs:
+   that does not change its results.
 
 A result lands at `results/<universe>/<output_id>.<format>` — or
 `results/<output_id>.<format>` for an output built once (one that lists no
