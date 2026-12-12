@@ -141,7 +141,13 @@ session.
    `fit#robust` takes one result. Re-running is idempotent, and a rebuild
    that comes out byte-identical stops there instead of remaking what reads
    it. You are done when `lc materialize --check` passes.
-   Separate `lc materialize` runs can share this checkout when they target different results; no worktree, clone or copy is needed. If two runs target the same result, the second stops with `result destinations changed during the run` and keeps its run folder. A run executes in an isolated sandbox built from the commit it started from, so you can keep editing and committing the project while it runs: that does not change its results.
+   Separate `lc materialize` runs can share this checkout when they target
+   different results; no worktree, clone or copy is needed. If two runs
+   target the same result, the second stops with
+   `result destinations changed during the run` and keeps its run folder.
+   A run executes in an isolated sandbox built from the commit it started
+   from, so you can keep editing and committing the project while it runs:
+   that does not change its results.
 
 A result lands at `results/<universe>/<output_id>.<format>` — or
 `results/<output_id>.<format>` for an output built once (one that lists no
