@@ -172,13 +172,12 @@ without `col=`, and anything appended to the path is rejected:
 | `col=<column>` | Which column to read. **Required for table outputs.** |
 | `where="<k>=<v>"` | Row filter; space- or comma-separated pairs, matched case-insensitively. Must select *exactly* the row you mean — with several matches, the first is used. |
 | `sig=<N>` | Significant figures on the value (default 4). The uncertainty is always rendered at 2. |
-| `pm=true` | Append `± <uncertainty>`: the column named `<col>_std` for a table, the metric's own uncertainty for a metric. |
-| `err=<column>` | Name the uncertainty column explicitly; implies `pm`. |
+| `err=<column>` | Table outputs: append `± <uncertainty>` read from this column. A column that doesn't exist is reported as a `⛔️` error and renders a `⟨value: …⟩` token; like every check here, it does not fail the build. |
 | `universe=<ref>` | Read another universe than the page's, as a complete ref: `universe=universes.robust`. |
 
-`pm=true` on a table looks for `<col>_std` and renders no uncertainty if no
-such column exists — so a table whose uncertainty column is called anything
-else (`sigma`, `err`, `stddev`) needs `err=` instead.
+There is no `pm=true` option (MySTRA 0.1.0 removed it): name the uncertainty
+column with `err=`. A metric output needs no option — its own uncertainty,
+when it has one, is appended automatically.
 
 It reads three kinds of target:
 
