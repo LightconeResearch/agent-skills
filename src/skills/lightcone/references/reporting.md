@@ -140,7 +140,7 @@ without `col=`, and anything appended to the path is rejected:
 | `col=<column>` | Which column to read. **Required for table outputs.** |
 | `where="<k>=<v>"` | Row filter; space- or comma-separated pairs, matched case-insensitively. Must select *exactly* the row you mean. |
 | `sig=<N>` | Significant figures on the value (default 4). The uncertainty is always rendered at 2. |
-| `err=<column>` | Table outputs: append `± <uncertainty>` read from this column. A column that doesn't exist is a build error. |
+| `err=<column>` | Table outputs: append `± <uncertainty>` read from this column. A column that doesn't exist is reported as a `⛔️` error and renders a `⟨value: …⟩` token; like every check here, it does not fail the build. |
 
 There is no `pm=true` option (MySTRA 0.1.0 removed it): name the uncertainty
 column with `err=`. A metric output needs no option — its own uncertainty,
