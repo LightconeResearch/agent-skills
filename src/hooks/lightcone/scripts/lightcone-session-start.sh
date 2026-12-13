@@ -55,18 +55,26 @@ if [ -f astra.yaml ]; then
     # pure bash, on top-level keys only (they start a line).
     nl=$'\n'
     spec=$(<astra.yaml)
+    # The upgrade is a script the lightcone skill ships, beside this hook in
+    # the packaged plugin: name it by its full path, so the agent runs it
+    # without looking for it.
+    upgrade_script="the lightcone skill's scripts/upgrade.py"
+    skill_scripts=$(cd "${BASH_SOURCE[0]%/*}/../../skills/lightcone/scripts" 2>/dev/null && pwd)
+    if [ -n "$skill_scripts" ] && [ -f "$skill_scripts/upgrade.py" ]; then
+        upgrade_script="$skill_scripts/upgrade.py"
+    fi
     legacy=0
     case "$nl$spec" in
         *"${nl}spec_version:"*) ;;
         *"${nl}version:"*)
             legacy=1
-            closing="This project predates ASTRA 0.1 (its astra.yaml has \`version:\`, not \`spec_version:\`), which this lc does not read: activate the lightcone skill and follow its references/upgrading.md before running anything." ;;
+            closing="This project predates ASTRA 0.1 (its astra.yaml has \`version:\`, not \`spec_version:\`), which this lc does not read: tell the user, activate the lightcone skill and follow its references/upgrading.md before running anything — \`uv run --script $upgrade_script begin\` converts the project, and \`uv run --script $upgrade_script finalize\`, once the converted analysis is committed, keeps the results it can verify. Do not convert the project by hand." ;;
     esac
-    # `lc upgrade begin` leaves this marker until `lc upgrade finalize` has
+    # The upgrade script's `begin` leaves this marker until its `finalize` has
     # recorded the old results: a session that opens between the two picks
     # the upgrade up where it stopped, whichever version the spec is at.
     if [ -f .lightcone/upgrade.json ]; then
-        closing="An upgrade to ASTRA 0.1 is in progress here (\`lc upgrade begin\` ran; \`lc upgrade finalize\` has not): tell the user, activate the lightcone skill and follow its references/upgrading.md, Resume — never run \`lc upgrade begin\` again; finish what it listed, commit by path, then run \`lc upgrade finalize\`."
+        closing="An upgrade to ASTRA 0.1 is in progress here (the upgrade script's \`begin\` ran; its \`finalize\` has not): tell the user, activate the lightcone skill and follow its references/upgrading.md, Resume — never run \`begin\` again; finish what it listed, commit by path, then run \`uv run --script $upgrade_script finalize\`."
         legacy=0
     fi
 else
@@ -177,18 +185,6 @@ precedes() { # $1 candidate, $2 floor — true when $1 comes before $2
 if precedes "$found" "$required"; then
     emit "The installed Lightcone CLI is $found, older than the $required this skill is written against — its verbs and status vocabulary have changed, so following the skill against $found will produce errors rather than results. $upgrade_remedy"
     exit 0
-fi
-
-# A pre-0.1 project is upgraded with `lc upgrade`, which converts it and keeps
-# the results it can verify. An lc without the verb cannot: the user is asked
-# for one that has it, never to convert by hand. Asked of the CLI, not of its
-# version, so any build that has the verb is recognised.
-if [ "$in_project" -eq 1 ] && [ "${legacy:-0}" -eq 1 ]; then
-    if lc upgrade --help >/dev/null 2>&1; then
-        closing="This project predates ASTRA 0.1 (its astra.yaml has \`version:\`, not \`spec_version:\`), which this lc does not read: tell the user, activate the lightcone skill and follow its references/upgrading.md before running anything — \`lc upgrade begin\` converts the project, and \`lc upgrade finalize\` keeps the results it can verify."
-    else
-        closing="This project predates ASTRA 0.1 (its astra.yaml has \`version:\`, not \`spec_version:\`), and this lc ($found) has no \`lc upgrade\` to bring it to 0.1: tell the user, and ask whether to install a lightcone-cli that has it (never unasked); then activate the lightcone skill and follow its references/upgrading.md. Do not convert the project by hand."
-    fi
 fi
 
 # Say "Lightcone CLI ready: lc <version>" in both cases, in exactly those words: the

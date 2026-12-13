@@ -5,13 +5,22 @@ Read this when a project's `astra.yaml` has `version: "0.0.x"` where ASTRA
 `results/<universe>/.<output>.manifest.json` files sit in it, or when
 `.lightcone/upgrade.json` exists: an upgrade is in progress, so pick it up
 at [Resume](#resume-an-upgrade-in-progress). Such a project was made with
-`lc` 0.5 or older. This `lc` reads only ASTRA 0.1, so every verb but
-`lc upgrade` refuses it.
+`lc` 0.5 or older. This `lc` reads only ASTRA 0.1, so every verb refuses
+it until it is upgraded.
 
-`lc upgrade` does the upgrade. It converts what converts mechanically, lists
-what it could not, and then **keeps the old results** where it can check
-that each is what its recipe makes in the upgraded analysis. Your part is
-the list in between, and keeping the user informed at every step.
+The upgrade is a script this skill ships: `scripts/upgrade.py`, in this
+skill's folder (the session-start hook names its full path). Run it with uv,
+from the project's root:
+
+```bash
+uv run --script <this skill's folder>/scripts/upgrade.py begin
+```
+
+It converts what converts mechanically, lists what it could not, and then
+**keeps the old results** where it can check that each is what its recipe
+makes in the upgraded analysis. Your part is the list in between, and
+keeping the user informed at every step. Below, `upgrade.py begin` stands
+for that whole command.
 
 **The point of an upgrade is to keep what was already made.** Every result
 in `results/` cost the user compute, sometimes days of it, and may already
@@ -21,10 +30,10 @@ after every way to keep the result has failed. Everything below serves that.
 
 - [The rules](#the-rules)
 - [0. Before you start](#0-before-you-start)
-- [1. `lc upgrade begin`](#1-lc-upgrade-begin)
+- [1. `upgrade.py begin`](#1-upgradepy-begin)
 - [2. What `begin` left](#2-what-begin-left)
 - [3. Validate, and commit](#3-validate-and-commit)
-- [4. `lc upgrade finalize`](#4-lc-upgrade-finalize)
+- [4. `upgrade.py finalize`](#4-upgradepy-finalize)
 - [5. When `finalize` refuses](#5-when-finalize-refuses)
 - [6. Check, and finish](#6-check-and-finish)
 - [Resume an upgrade in progress](#resume-an-upgrade-in-progress)
@@ -69,10 +78,10 @@ after every way to keep the result has failed. Everything below serves that.
 
 ## 0. Before you start
 
-- `lc upgrade --help` must answer. If it does not, the installed `lc`
-  predates the verb: tell the user, and ask whether to install a
-  `lightcone-cli` that has it (SKILL.md, *Before you drive `lc`*: never
-  unasked). Do not convert the project by hand instead.
+- `lc --version` must be the release this skill pins, or newer (SKILL.md,
+  *Before you drive `lc`*): the script runs `lc init`, and what it writes
+  is for that `lc` to read. It also needs `uv`, which installed `lc`. Never
+  convert the project by hand instead.
 - The tree must be clean: `git status`. Leave anything uncommitted to the
   user to commit or stash.
 - Note what exists, so you can say afterwards what came back:
@@ -81,17 +90,17 @@ after every way to keep the result has failed. Everything below serves that.
   `down` the ones you launched, and ask about the rest.
 
 **Tell the user**, and wait for a yes: that the project predates ASTRA 0.1
-and no verb works on it until it is upgraded; that `lc upgrade` will
+and no verb works on it until it is upgraded; that the upgrade script will
 rewrite `astra.yaml` and the project files, move `universes/` into the
 spec, and keep each result it can verify, so nothing is computed again for
 those; that it commits twice, your commit of the converted analysis and its
 own of the records; and that the old state stays in git history. Offer to
 work on a branch (`git switch -c astra-0.1`).
 
-## 1. `lc upgrade begin`
+## 1. `upgrade.py begin`
 
 ```bash
-lc upgrade begin            # --json for the same report as one object
+uv run --script <this skill's folder>/scripts/upgrade.py begin    # --json for one object
 ```
 
 It marks the upgrade in `.lightcone/upgrade.json` (with the commit it began
@@ -176,11 +185,14 @@ git commit -m "Upgrade to ASTRA 0.1"
 
 `git status` should come out clean but for files git does not track.
 
-## 4. `lc upgrade finalize`
+## 4. `upgrade.py finalize`
 
 ```bash
-lc upgrade finalize          # --json for the same report as one object
+uv run --script <this skill's folder>/scripts/upgrade.py finalize    # --json for one object
 ```
+
+It exits 0 when the upgrade is done, 1 when it refused (step 5), and 2 when
+it could not run, with the reason on stderr.
 
 It needs that commit and a clean tree, since each record it writes names
 the commit. For every result the old engine made, it reads the run manifest
@@ -219,10 +231,10 @@ Nothing was written: it names each result and every reason. Sort them:
   changed, bytes not in this clone, a result that reads one that is refused.
   Do not choose. **Show the user** each refused result with its reasons, how
   long it took to make, and what follows each way:
-  - rebuild it: `lc upgrade finalize --rebuild <result>` for each (or
+  - rebuild it: `upgrade.py finalize --rebuild <result>` for each (or
     `--rebuild-unadopted` for all of them). Those are left `missing`, and
     `lc materialize` makes them, at that compute;
-  - keep it: not possible through `lc upgrade` while a check fails. Offer to
+  - keep it: not possible through the script while a check fails. Offer to
     file the case with the `feedback` skill, so the Lightcone team can help;
   - wait: stop here; the upgrade stays in progress, and nothing is lost.
 
@@ -261,7 +273,7 @@ kept, what was rebuilt and what it cost, anything left for them.
 
 ## Resume an upgrade in progress
 
-`.lightcone/upgrade.json` means `lc upgrade begin` ran and `finalize` has
+`.lightcone/upgrade.json` means `upgrade.py begin` ran and `finalize` has
 not succeeded. Do not run `begin` again: it refuses. **Tell the user** that
 an upgrade is in progress and where it stands, then:
 
@@ -272,7 +284,7 @@ an upgrade is in progress and where it stands, then:
 
 ## Stop an upgrade
 
-`lc upgrade abort` only forgets the upgrade, by deleting the marker. What
+`upgrade.py abort` only forgets the upgrade, by deleting the marker. What
 `begin` changed stays in the working tree, and any commit stays. **Tell the
 user** that, and ask before undoing anything: with nothing committed since
 `begin`, `git restore --source=HEAD --staged --worktree -- .` puts every

@@ -296,21 +296,15 @@ try {
     env = {},
     cwd = project,
     lcScript = scriptWithFloor(floor),
-    upgrade = false,
   } = {}) {
     if (version === undefined) rmSync(lcPath, { force: true });
     else if (version === "broken") writeFileSync(lcPath, "#!/bin/sh\nexit 127\n", { mode: 0o755 });
     // Single-quoted in sh so a version carrying " or \ reaches the hook
-    // intact instead of being eaten by the fake's own quoting. `upgrade`
-    // decides whether the fake knows `lc upgrade`, as an lc from before the
-    // verb does not.
+    // intact instead of being eaten by the fake's own quoting.
     else
-      writeFileSync(
-        lcPath,
-        `#!/bin/sh\n[ "$1" = upgrade ] && exit ${upgrade ? 0 : 2}\n` +
-          `printf '%s\\n' 'lc, version ${version}'\n`,
-        { mode: 0o755 },
-      );
+      writeFileSync(lcPath, `#!/bin/sh\nprintf '%s\\n' 'lc, version ${version}'\n`, {
+        mode: 0o755,
+      });
     const r = spawnSync("bash", [lcScript], {
       cwd,
       encoding: "utf8",
@@ -413,17 +407,11 @@ try {
     lcContext("lc/legacy-spec", { version: floor, env: TUI }),
     "references/upgrading.md",
   );
-  // An lc that has `lc upgrade` is named as the way to do it; one without
-  // the verb is not, since the agent would only meet a refusal.
+  // The upgrade script is named as the way to do it, whatever lc has.
   assertIncludes(
-    "lc/legacy-spec-no-verb",
-    lcContext("lc/legacy-spec-no-verb", { version: floor, env: TUI }),
-    "has no `lc upgrade`",
-  );
-  assertIncludes(
-    "lc/legacy-spec-verb",
-    lcContext("lc/legacy-spec-verb", { version: floor, env: TUI, upgrade: true }),
-    "`lc upgrade begin` converts the project",
+    "lc/legacy-spec-script",
+    lcContext("lc/legacy-spec-script", { version: floor, env: TUI }),
+    "scripts/upgrade.py begin` converts the project",
   );
   // Between `begin` and `finalize` the session resumes the upgrade, whether
   // the spec is converted yet or not.
@@ -436,8 +424,8 @@ try {
     writeFileSync(join(project, "astra.yaml"), spec);
     assertIncludes(
       label,
-      lcContext(label, { version: floor, env: TUI, upgrade: true }),
-      "never run `lc upgrade begin` again",
+      lcContext(label, { version: floor, env: TUI }),
+      "never run `begin` again",
     );
   }
   rmSync(join(project, ".lightcone"), { recursive: true, force: true });
