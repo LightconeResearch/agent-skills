@@ -10,6 +10,7 @@ Such a project was made with `lc` 0.5 or older. This `lc` reads only ASTRA
 Nothing migrates by itself; upgrading is a one-time rewrite, done with the
 user.
 
+- [With `lc upgrade`](#with-lc-upgrade) — the way, where `lc` has it
 - [Before you start](#before-you-start)
 - [1. Convert the spec](#1-convert-the-spec)
 - [2. Clear what the old engine left](#2-clear-what-the-old-engine-left)
@@ -17,6 +18,58 @@ user.
 - [4. Rebuild](#4-rebuild)
 - [5. The report, the notes, sharing](#5-the-report-the-notes-sharing)
 - [What changed, at a glance](#what-changed-at-a-glance)
+
+## With `lc upgrade`
+
+Where `lc upgrade --help` answers, `lc` converts the project itself and
+**keeps its results**: each one the old engine made is recorded at the
+upgraded commit, where its run manifest shows it is exactly what its recipe
+makes there, so nothing is computed again. Tell the user that, then:
+
+1. **`lc upgrade begin`** on a clean tree. It converts what converts
+   mechanically: the spec (every field the astra skill's
+   `upgrading-from-0.0.md` maps, ids kept, the opening comments kept),
+   `universes/` into it, `.gitattributes`, the `myst.yml` pins, `pm=true` and
+   evidence ids in the report. It runs `lc init`, prints what it **left for
+   you** with where each is, and ASTRA's validator on the result. It commits
+   nothing and leaves `results/` alone. A spec that is already 0.1 is left
+   alone: it says so and does nothing.
+2. **Work through the list**, with the astra skill's
+   `upgrading-from-0.0.md` for each item. Typical ones: an input outside the
+   project (register it, below), an output with no recipe, `when:` and
+   `analyses:` constructs, authors for `myst.yml`. Then
+   `uvx astra-tools@0.3.0 validate --verify-evidence` until clean. Cache each
+   paper in the edition its pages were cited from: an arXiv preprint and the
+   journal version paginate differently, and 0.1 checks every quote on its
+   page. A journal DOI is added from its PDF:
+   `uvx astra-tools@0.3.0 paper add <doi> --pdf <file>`.
+3. **Commit by path**: `git add astra.yaml .gitattributes myst.yml index.md …`,
+   with whatever else you changed. Never `git add -A`.
+4. **`lc upgrade finalize`.** It needs that commit and a clean tree, since
+   each record names the commit. For every result the old engine made it
+   checks that the command, the options, the bytes of each input, the bytes
+   of the result and the code (every tracked file but the spec, prose and
+   the environment) are those of the run in its manifest. Where all are, it
+   adopts the result. It removes the manifests and what was not adopted,
+   moves an output now built once to its one place, writes the records, and
+   commits that as one commit, with an `Adopted:` trailer naming each
+   result's original commit. A result whose environment has since moved
+   comes out `behind`, as any would.
+5. **If it refuses**, nothing was written: it names each result and why.
+   Fix the cause where the conversion caused it (a reworded command, a
+   reordered input), commit, and run it again. Where the result truly
+   differs (code edited after it was made), tell the user, and with their
+   yes pass `--rebuild <result>` for each, or `--rebuild-unadopted`: those
+   are left `missing`, for `lc materialize` to make.
+6. **Check**: `lc status` and `lc materialize --check`. Then the report,
+   the notes and sharing, as in [step 5](#5-the-report-the-notes-sharing).
+
+`lc upgrade abort` forgets an upgrade in progress; what it changed is undone
+with git. Between `begin` and `finalize`, `.lightcone/upgrade.json` marks the
+upgrade, and a new session is told to pick it up there.
+
+An `lc` without `lc upgrade` leaves the conversion to you, and every result is
+made again. That is the rest of this page.
 
 ## Before you start
 

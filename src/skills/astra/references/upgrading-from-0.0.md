@@ -4,8 +4,10 @@ Read this when an `astra.yaml` has `version: "0.0.x"` where 0.1 writes
 `spec_version:`, or a `universes/` folder sits beside it. The pinned astra
 reads only 0.1, so such a spec fails nearly every rule at once
 (`MISSING_FIELD` for `spec_version`, `UNKNOWN_FIELD` for most of the rest).
-There is no converter: rewrite the file in one pass with the tables below,
-then validate until clean. A half-converted file validates nothing, so
+astra has no converter: rewrite the file in one pass with the tables below,
+then validate until clean. (In a Lightcone project, `lc upgrade begin`
+applies the mechanical part of these tables and lists the rest, and keeps
+the project's results: see the lightcone skill's upgrade guide.) A half-converted file validates nothing, so
 convert it whole before reading any report.
 
 Keep every id. Recipes, scripts, reports and the user know the analysis by
