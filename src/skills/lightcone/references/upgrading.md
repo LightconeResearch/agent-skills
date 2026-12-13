@@ -26,6 +26,21 @@ Where `lc upgrade --help` answers, `lc` converts the project itself and
 upgraded commit, where its run manifest shows it is exactly what its recipe
 makes there, so nothing is computed again. Tell the user that, then:
 
+**Be conservative.** An upgrade touches every result the user has, and
+some of those took hours to make. Do yourself only what is mechanical and
+certain: a field the tables map, an input already in the project, a
+quote's page. Stop and ask the user whenever an item needs a judgement
+(how to model a `when:`, whether to drop an output, where an outside input
+should come from), whenever `finalize` refuses a result that would take
+more than a few minutes to make again, or whenever you are unsure what an
+item means. Say what is blocking, what each way forward costs (which
+results would be rebuilt, and roughly how long they took: the manifests
+give `started_at` and `finished_at`), and that the Lightcone team wants to
+hear about upgrades that do not go through: offer to file it with the
+`feedback` skill, with their approval, so they can get support rather than
+a rebuild. Never pass `--rebuild`, delete an output, or rewrite a recipe to
+get past a refusal without the user's yes.
+
 1. **`lc upgrade begin`** on a clean tree. It converts what converts
    mechanically: the spec (every field the astra skill's
    `upgrading-from-0.0.md` maps, ids kept, the opening comments kept),
@@ -34,7 +49,7 @@ makes there, so nothing is computed again. Tell the user that, then:
    you** with where each is, and ASTRA's validator on the result. It commits
    nothing and leaves `results/` alone. A spec that is already 0.1 is left
    alone: it says so and does nothing.
-2. **Work through the list**, with the astra skill's
+2. **Work through the list**, mechanical items only on your own (above), with the astra skill's
    `upgrading-from-0.0.md` for each item. Typical ones: an input outside the
    project (register it, below), an output with no recipe, `when:` and
    `analyses:` constructs, authors for `myst.yml`. Then
@@ -56,11 +71,13 @@ makes there, so nothing is computed again. Tell the user that, then:
    result's original commit. A result whose environment has since moved
    comes out `behind`, as any would.
 5. **If it refuses**, nothing was written: it names each result and why.
-   Fix the cause where the conversion caused it (a reworded command, a
-   reordered input), commit, and run it again. Where the result truly
-   differs (code edited after it was made), tell the user, and with their
-   yes pass `--rebuild <result>` for each, or `--rebuild-unadopted`: those
-   are left `missing`, for `lc materialize` to make.
+   Where the conversion itself caused it (a command you reworded, an input
+   you reordered), put it back as it was, commit, and run it again. Where
+   the result truly differs (code edited after it was made, an input
+   changed), do not choose for the user: show them the refusal and what
+   rebuilding would cost, and offer to file feedback (above). Only with
+   their yes pass `--rebuild <result>` for each, or `--rebuild-unadopted`:
+   those are left `missing`, for `lc materialize` to make.
 6. **Check**: `lc status` and `lc materialize --check`. Then the report,
    the notes and sharing, as in [step 5](#5-the-report-the-notes-sharing).
 
@@ -69,7 +86,10 @@ with git. Between `begin` and `finalize`, `.lightcone/upgrade.json` marks the
 upgrade, and a new session is told to pick it up there.
 
 An `lc` without `lc upgrade` leaves the conversion to you, and every result is
-made again. That is the rest of this page.
+made again. Where that is more than a few minutes of compute, ask the user
+before starting: installing an `lc` that has `lc upgrade` (their call) may
+keep those results, and the feedback route above applies. The rest of this
+page is that manual route.
 
 ## Before you start
 
