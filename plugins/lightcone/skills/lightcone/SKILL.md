@@ -28,7 +28,8 @@ it — each committed with ASTRA's record of how it was made, under `.astra/`.
 |---|---|
 | A research question, no spec yet | `references/scoping.md` — interview first, write no code |
 | Picking up an existing project | `lc status`, then summarize before asking what is next |
-| A project whose `astra.yaml` has `version:`, not `spec_version:`, or an upgrade in progress | `references/upgrading.md` — before anything else; `lc upgrade begin` where `lc` has it |
+| A project whose `astra.yaml` has `version:`, not `spec_version:` | `references/upgrading.md` — before anything else: `lc upgrade begin`, then `finalize` |
+| `.lightcone/upgrade.json` exists: an upgrade in progress | `references/upgrading.md`, *Resume* — never `begin` again |
 | Anything that executes — `lc run`, `lc materialize` | [Get a cluster](#get-a-cluster) first |
 | A data file the analysis reads: a URL, a path elsewhere on disk, a file the user hands you | `references/data.md`: whether to `lc register` it or `git add` it under `data/` |
 | Writing or debugging a script | `lc run <cluster> -- <argv>` — the sandbox a recipe gets |
@@ -328,9 +329,8 @@ has inputs and outputs, and keep it open.
 - **Nine verbs, and `--help` is the authority.** `init`, `status`
   (`--files` for file pins and where they are read from), `materialize`,
   `run`, `fetch`, `register`, `publish`, `build`, and `compute`
-  (`resources`, `launch`, `status`, `down`) — plus, in an `lc` that has it,
-  `upgrade` (`begin`, `finalize`, `abort`), for a project from before
-  ASTRA 0.1 alone. Results are selected by target
+  (`resources`, `launch`, `status`, `down`) — plus `upgrade` (`begin`,
+  `finalize`, `abort`), for a project from before ASTRA 0.1 alone. Results are selected by target
   (`fit`, `fit#robust`), not by a flag: there is no `--universe`, no
   `--force`, no `--verbose`, no `--jobs` (concurrency is the cluster's), no
   `lc verify`, `lc export` or `lc view` (the Lightcone studio is the viewer:

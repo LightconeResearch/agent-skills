@@ -66,7 +66,7 @@ if [ -f astra.yaml ]; then
     # recorded the old results: a session that opens between the two picks
     # the upgrade up where it stopped, whichever version the spec is at.
     if [ -f .lightcone/upgrade.json ]; then
-        closing="An upgrade to ASTRA 0.1 is in progress here (\`lc upgrade begin\` ran; \`lc upgrade finalize\` has not): activate the lightcone skill and follow its references/upgrading.md — finish what \`lc upgrade begin\` listed, commit by path, then run \`lc upgrade finalize\`."
+        closing="An upgrade to ASTRA 0.1 is in progress here (\`lc upgrade begin\` ran; \`lc upgrade finalize\` has not): tell the user, activate the lightcone skill and follow its references/upgrading.md, Resume — never run \`lc upgrade begin\` again; finish what it listed, commit by path, then run \`lc upgrade finalize\`."
         legacy=0
     fi
 else
@@ -179,11 +179,16 @@ if precedes "$found" "$required"; then
     exit 0
 fi
 
-# An lc that has `lc upgrade` converts a pre-0.1 project itself and keeps its
-# results; an older one leaves the agent to convert it by hand. Asked of the
-# CLI, not of its version, so a build that has the verb is recognised.
-if [ "$in_project" -eq 1 ] && [ "${legacy:-0}" -eq 1 ] && lc upgrade --help >/dev/null 2>&1; then
-    closing="This project predates ASTRA 0.1 (its astra.yaml has \`version:\`, not \`spec_version:\`), which this lc does not read: activate the lightcone skill and follow its references/upgrading.md before running anything — \`lc upgrade begin\` converts the project and keeps its results."
+# A pre-0.1 project is upgraded with `lc upgrade`, which converts it and keeps
+# the results it can verify. An lc without the verb cannot: the user is asked
+# for one that has it, never to convert by hand. Asked of the CLI, not of its
+# version, so any build that has the verb is recognised.
+if [ "$in_project" -eq 1 ] && [ "${legacy:-0}" -eq 1 ]; then
+    if lc upgrade --help >/dev/null 2>&1; then
+        closing="This project predates ASTRA 0.1 (its astra.yaml has \`version:\`, not \`spec_version:\`), which this lc does not read: tell the user, activate the lightcone skill and follow its references/upgrading.md before running anything — \`lc upgrade begin\` converts the project, and \`lc upgrade finalize\` keeps the results it can verify."
+    else
+        closing="This project predates ASTRA 0.1 (its astra.yaml has \`version:\`, not \`spec_version:\`), and this lc ($found) has no \`lc upgrade\` to bring it to 0.1: tell the user, and ask whether to install a lightcone-cli that has it (never unasked); then activate the lightcone skill and follow its references/upgrading.md. Do not convert the project by hand."
+    fi
 fi
 
 # Say "Lightcone CLI ready: lc <version>" in both cases, in exactly those words: the

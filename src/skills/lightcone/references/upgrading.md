@@ -1,209 +1,252 @@
 # Upgrading a project made before ASTRA 0.1
 
-Read this when a project's `astra.yaml` has `version: "0.0.x"` where 0.1
-writes `spec_version:` — or it has a `universes/` folder,
-`.<id>.manifest.json` files under `results/`, or a `ro-crate-metadata.json`.
-Such a project was made with `lc` 0.5 or older. This `lc` reads only ASTRA
-0.1 and carries no compatibility code: every verb refuses the old spec
-(`… does not validate`, a wall of `MISSING_FIELD`, `UNKNOWN_FIELD` and
-`WRONG_TYPE`), and results made by the old engine are invisible to it.
-Nothing migrates by itself; upgrading is a one-time rewrite, done with the
-user.
+Read this when a project's `astra.yaml` has `version: "0.0.x"` where ASTRA
+0.1 writes `spec_version:`, when a `universes/` folder or
+`results/<universe>/.<output>.manifest.json` files sit in it, or when
+`.lightcone/upgrade.json` exists: an upgrade is in progress, so pick it up
+at [Resume](#resume-an-upgrade-in-progress). Such a project was made with
+`lc` 0.5 or older. This `lc` reads only ASTRA 0.1, so every verb but
+`lc upgrade` refuses it.
 
-- [With `lc upgrade`](#with-lc-upgrade) — the way, where `lc` has it
-- [Before you start](#before-you-start)
-- [1. Convert the spec](#1-convert-the-spec)
-- [2. Clear what the old engine left](#2-clear-what-the-old-engine-left)
-- [3. Converge, validate, commit](#3-converge-validate-commit)
-- [4. Rebuild](#4-rebuild)
-- [5. The report, the notes, sharing](#5-the-report-the-notes-sharing)
-- [What changed, at a glance](#what-changed-at-a-glance)
+`lc upgrade` does the upgrade. It converts what converts mechanically, lists
+what it could not, and then **keeps the old results** where it can check
+that each is what its recipe makes in the upgraded analysis. Your part is
+the list in between, and keeping the user informed at every step.
 
-## With `lc upgrade`
+- [The rules](#the-rules)
+- [0. Before you start](#0-before-you-start)
+- [1. `lc upgrade begin`](#1-lc-upgrade-begin)
+- [2. What `begin` left](#2-what-begin-left)
+- [3. Validate, and commit](#3-validate-and-commit)
+- [4. `lc upgrade finalize`](#4-lc-upgrade-finalize)
+- [5. When `finalize` refuses](#5-when-finalize-refuses)
+- [6. Check, and finish](#6-check-and-finish)
+- [Resume an upgrade in progress](#resume-an-upgrade-in-progress)
+- [Stop an upgrade](#stop-an-upgrade)
 
-Where `lc upgrade --help` answers, `lc` converts the project itself and
-**keeps its results**: each one the old engine made is recorded at the
-upgraded commit, where its run manifest shows it is exactly what its recipe
-makes there, so nothing is computed again. Tell the user that, then:
+## The rules
 
-**Be conservative.** An upgrade touches every result the user has, and
-some of those took hours to make. Do yourself only what is mechanical and
-certain: a field the tables map, an input already in the project, a
-quote's page. Stop and ask the user whenever an item needs a judgement
-(how to model a `when:`, whether to drop an output, where an outside input
-should come from), whenever `finalize` refuses a result that would take
-more than a few minutes to make again, or whenever you are unsure what an
-item means. Say what is blocking, what each way forward costs (which
-results would be rebuilt, and roughly how long they took: the manifests
-give `started_at` and `finished_at`), and that the Lightcone team wants to
-hear about upgrades that do not go through: offer to file it with the
-`feedback` skill, with their approval, so they can get support rather than
-a rebuild. Never pass `--rebuild`, delete an output, or rewrite a recipe to
-get past a refusal without the user's yes.
+- **Keep the user informed.** An upgrade rewrites their spec and decides the
+  fate of every result they have, some of which took hours to make. Tell
+  them before each step what it will do, and after it what it did, in a few
+  lines: the checkpoints below say what to report. Nothing in an upgrade
+  should come as a surprise when they next look at the repository.
+- **Be conservative.** Do on your own only what is mechanical and certain:
+  a field the table below maps one to one, an input already in the project,
+  a quote's page. Stop and ask the user whenever an item needs a judgement
+  (how to model a `when:`, whether to drop an output, where an outside input
+  should come from), whenever `finalize` refuses a result that would take
+  more than a few minutes to make again, and whenever you are unsure.
+- **Say what each way costs.** Which results would be rebuilt, and roughly
+  how long they took to make: each manifest gives `started_at` and
+  `finished_at`.
+- **Offer feedback.** The Lightcone team wants to hear about every upgrade
+  that does not go through cleanly. Where one is blocked, or would cost a
+  rebuild the user would rather avoid, offer to file it with the `feedback`
+  skill, with their approval, so they can get support instead.
+- **Never get past a refusal yourself.** No `--rebuild`, no deleted output,
+  no reworded recipe, no edited result or manifest, without the user's yes.
 
-1. **`lc upgrade begin`** on a clean tree. It converts what converts
-   mechanically: the spec (every field the astra skill's
-   `upgrading-from-0.0.md` maps, ids kept, the opening comments kept),
-   `universes/` into it, `.gitattributes`, the `myst.yml` pins, `pm=true` and
-   evidence ids in the report. It runs `lc init`, prints what it **left for
-   you** with where each is, and ASTRA's validator on the result. It commits
-   nothing and leaves `results/` alone. A spec that is already 0.1 is left
-   alone: it says so and does nothing.
-2. **Work through the list**, mechanical items only on your own (above), with the astra skill's
-   `upgrading-from-0.0.md` for each item. Typical ones: an input outside the
-   project (register it, below), an output with no recipe, `when:` and
-   `analyses:` constructs, authors for `myst.yml`. Then
-   `uvx astra-tools@x.y.z validate --verify-evidence` until clean. Cache each
-   paper in the edition its pages were cited from: an arXiv preprint and the
-   journal version paginate differently, and 0.1 checks every quote on its
-   page. A journal DOI is added from its PDF:
-   `uvx astra-tools@x.y.z paper add <doi> --pdf <file>`.
-3. **Commit by path**: `git add astra.yaml .gitattributes myst.yml index.md …`,
-   with whatever else you changed. Never `git add -A`.
-4. **`lc upgrade finalize`.** It needs that commit and a clean tree, since
-   each record names the commit. For every result the old engine made it
-   checks that the command, the options, the bytes of each input, the bytes
-   of the result and the code (every tracked file but the spec, prose and
-   the environment) are those of the run in its manifest. Where all are, it
-   adopts the result. It removes the manifests and what was not adopted,
-   moves an output now built once to its one place, writes the records, and
-   commits that as one commit, with an `Adopted:` trailer naming each
-   result's original commit. A result whose environment has since moved
-   comes out `behind`, as any would.
-5. **If it refuses**, nothing was written: it names each result and why.
-   Where the conversion itself caused it (a command you reworded, an input
-   you reordered), put it back as it was, commit, and run it again. Where
-   the result truly differs (code edited after it was made, an input
-   changed), do not choose for the user: show them the refusal and what
-   rebuilding would cost, and offer to file feedback (above). Only with
-   their yes pass `--rebuild <result>` for each, or `--rebuild-unadopted`:
-   those are left `missing`, for `lc materialize` to make.
-6. **Check**: `lc status` and `lc materialize --check`. Then the report,
-   the notes and sharing, as in [step 5](#5-the-report-the-notes-sharing).
+## 0. Before you start
 
-`lc upgrade abort` forgets an upgrade in progress; what it changed is undone
-with git. Between `begin` and `finalize`, `.lightcone/upgrade.json` marks the
-upgrade, and a new session is told to pick it up there.
+- `lc upgrade --help` must answer. If it does not, the installed `lc`
+  predates the verb: tell the user, and ask whether to install a
+  `lightcone-cli` that has it (SKILL.md, *Before you drive `lc`*: never
+  unasked). Do not convert the project by hand instead.
+- The tree must be clean: `git status`. Leave anything uncommitted to the
+  user to commit or stash.
+- Note what exists, so you can say afterwards what came back:
+  `ls results/*/`, and the outputs and universes the old spec declares.
+- Clusters launched by an older `lc` are not reused: `lc compute status`,
+  `down` the ones you launched, and ask about the rest.
 
-An `lc` without `lc upgrade` leaves the conversion to you, and every result is
-made again. Where that is more than a few minutes of compute, ask the user
-before starting: installing an `lc` that has `lc upgrade` (their call) may
-keep those results, and the feedback route above applies. The rest of this
-page is that manual route.
+**Tell the user**, and wait for a yes: that the project predates ASTRA 0.1
+and no verb works on it until it is upgraded; that `lc upgrade` will
+rewrite `astra.yaml` and the project files, move `universes/` into the
+spec, and keep each result it can verify, so nothing is computed again for
+those; that it commits twice, your commit of the converted analysis and its
+own of the records; and that the old state stays in git history. Offer to
+work on a branch (`git switch -c astra-0.1`).
 
-## Before you start
-
-Tell the user what the upgrade does and get a yes: it rewrites `astra.yaml`,
-deletes `universes/` and every old result, and **every result is then made
-again** — the whole multiverse's compute, once. The old results stay in git
-history. Offer to work on a branch (`git switch -c astra-0.1`).
-
-- The tree is clean, and `lc --version` is at least `x.y.z` (the floor in
-  `SKILL.md`; installing it is the user's call).
-- Clusters launched by the old `lc` are not reused: `lc compute status`,
-  `down` the ones you launched (ask about the rest), and launch afresh when
-  it is time to build.
-- Note what exists — `ls results/*/`, the outputs and universes the old spec
-  declares — so you can say afterwards that the same results came back.
-
-## 1. Convert the spec
-
-Rewrite `astra.yaml` in one pass with the astra skill's upgrade reference
-(`upgrading-from-0.0.md`, under its `references/`), which maps every field (lists become
-maps keyed by id, `version` → `spec_version`, `name` → `label`, decision
-`default`s go, evidence ids go, `location: {page: N}` → `{value: page=N}`, …).
-Keep every id. What only a Lightcone project brings to it:
-
-- **Universes move into `astra.yaml`.** Each `universes/<id>.yaml` becomes
-  an entry under `universes:`, its `id:` dropped. A baseline that was
-  generated from decision defaults is kept as written: with `default:` gone,
-  it is now the only record of those choices.
-- **Inputs must be files in the project.** The old sandbox let a recipe
-  read a declared `source:` anywhere; this one reads only the project tree.
-  An input already under `data/` keeps its file: `source:` → `path:`, and
-  `lc publish` sends it to the store with the results. One outside the
-  project is registered where it is: `lc register /its/path data/<name>`, or
-  `lc register <url> data/<name>` for one that was downloaded, then
-  `path: data/<name>` under the same id.
-- **Every output needs a recipe.** An output the old `lc status` listed as
-  `no recipe` needs its `recipe.command` now, or has to go.
-- **Authors** are no part of ASTRA 0.1: move them to `myst.yml`
-  (`project.authors`).
-- **Declared analyses build now.** The old engine refused a nested spec;
-  this one builds an analysis declared by `path` inside the project. The
-  advice is unchanged all the same — keep the analysis flat unless a part is
-  a genuine unit of its own.
-
-Validate as you go: `uvx astra-tools@x.y.z validate`. An input that is not
-yet tracked fails `INPUT_NOT_TRACKED` until you `git add` it.
-
-## 2. Clear what the old engine left
+## 1. `lc upgrade begin`
 
 ```bash
-git rm -r -q universes/            # now in astra.yaml
-git rm -r -q results/              # old results and their .manifest.json files
-git rm -q ro-crate-metadata.json   # if present: the RO-Crate view is gone
+lc upgrade begin            # --json for the same report as one object
 ```
 
-The old results cannot be adopted: ASTRA 0.1 judges a result by its record
-under `.astra/records/`, which the old engine never wrote, so each is
-`missing` either way, and the leftover manifests would linger in `results/`
-for good. `git rm -r results/` removes `results/README.md` too; `lc init`
-writes it back.
+It marks the upgrade in `.lightcone/upgrade.json` (with the commit it began
+from) before changing anything, then:
 
-## 3. Converge, validate, commit
+- converts the spec: lists become maps keyed by id, `version` becomes
+  `spec_version`, `name` becomes `label`, decision `default`s and evidence
+  `id`s go, `excluded: true` takes its reason, `notes` becomes
+  `description`, `location: {page: N}` becomes `{value: page=N}`, an input's
+  `source:` inside the project becomes `path:`, and `universes/*.yaml` move
+  under `universes:` (a `baseline` is written from the defaults where there
+  was no folder). Every id is kept, and the comments opening the file;
+- drops the manifest line from `.gitattributes`, pins MySTRA and the ASTRA
+  theme in `myst.yml`, and rewrites the report's `pm=true` and evidence ids;
+- runs `lc init`, then ASTRA's validator.
+
+It commits nothing and leaves `results/` alone. On a project that is
+already ASTRA 0.1 it says so and changes nothing.
+
+**Tell the user** what it did (its *Done* list, in a sentence or two) and
+what it left (its *Left for you* list, each item with where it is), and
+which of those you will do yourself and which need them.
+
+## 2. What `begin` left
+
+`begin` leaves everything it cannot convert with certainty exactly as
+written, so the validator points at it too. Each item, and what it takes:
+
+| Left as written | What 0.1 wants | Yours, or the user's? |
+|---|---|---|
+| an input `source:` that is a URL, an absolute path, or outside the project | a file in the project: `lc register <url-or-path> data/<name>` (`references/data.md`) and `path: data/<name>`, under the same id; or an output built once whose recipe gets it | The user's: where the bytes live, and whether a download may change, are their choice |
+| `type: analysis`, `from:`, `ref:`, `use_outputs:` on an input | a declaration under `analyses:`, its outputs read by address | The user's |
+| an output with no `type`, `format` or `recipe.command` | all three. An output nothing makes is not an output | The user's: write the recipe, or drop the output |
+| `when:` on an output or a decision | an entry of `switches:` with the gating decision and the cases (`uvx astra-tools@x.y.z spec switch`) | The user's: it is a modelling choice |
+| `from:` on an output or a decision | read the other analysis's output, or name its decision, by address | Yours where the target is plain, else the user's |
+| inline `analyses:` | each a folder with its own `astra.yaml`, declared as `analyses: {<id>: {path: <folder>}}`; a part with no decisions of its own folds into the parent instead | The user's |
+| `narrative:` | prose in the report (`index.md`), the field removed | Yours: move it as written |
+| `excluded: true` with no reason | `excluded: <the reason>` | The user's: only they know why |
+| `notes:` beside a `description:` | one `description` | Yours: join them, changing no words |
+| dropped `requires:` / `incompatible_with:` | only the universes that make sense are written | Yours: check that no universe combines what they ruled out; ask if one does |
+| no universes, and a decision with no default | every universe written, each setting every decision | The user's |
+| authors | `project.authors` in `myst.yml` | Yours: copy them as listed |
+| `{astra:ref}` in the report | a block's `:label:` and MyST's `{ref}` | Yours |
+| `pm=true` on a table's value | `err=<column>` naming the uncertainty | Yours, where the column is plain |
+
+Two things `begin` does not decide either way:
+
+- **Evidence that cites a result** (`artifact: fit`) is left unpinned,
+  citing every universe's. Ask the user whether the claim rests on one
+  universe's result (`fit#baseline`) before pinning it.
+- **Quotes.** ASTRA 0.1 checks each quote on the page its location gives.
+  Run `uvx astra-tools@x.y.z validate --verify-evidence`. Cache each paper
+  in the edition its pages were taken from: an arXiv preprint and the
+  journal version paginate differently. A journal DOI is added from its PDF,
+  after checking that the PDF is the paper that DOI names (title, authors,
+  journal reference): `uvx astra-tools@x.y.z paper add <doi> --pdf <file>`.
+  A quote that is on another page than its location says needs the user's
+  look before you change the location.
+
+**Tell the user** each item you did, and ask about each that is theirs, one
+at a time, with what each answer would mean for the analysis.
+
+## 3. Validate, and commit
 
 ```bash
-lc init                              # repairs .gitattributes, restores results/README.md
-uvx astra-tools@x.y.z validate
-git add astra.yaml .gitattributes results/README.md data/ && git commit -m "Upgrade to ASTRA 0.1"
+uvx astra-tools@x.y.z validate --verify-evidence
+uvx astra-tools@x.y.z info
+git diff --stat
 ```
 
-`lc init` appends the line that keeps records in git
-(`.astra/** annex.largefiles=nothing`). The old
-`results/**/.*.manifest.json` line it leaves above it no longer matches
-anything; removing it is tidy but optional. Add by path — never
-`git add -A` — and check `git status` comes out clean.
+Validate until clean. Then check with `info` that each universe selects what
+the old one did. **Show the user** the `git diff --stat` and the parts of
+the spec that are not mechanical, and get their yes before committing.
+Commit by path, never `git add -A`:
 
-## 4. Rebuild
+```bash
+git add astra.yaml .gitattributes myst.yml index.md   # and whatever else you changed
+git commit -m "Upgrade to ASTRA 0.1"
+```
 
-`lc status` now lists every result `missing`; `lc materialize --check` shows
-the plan, each with ASTRA's reason (`no record is at
-.astra/records/<universe>/<id>.<format>.json`). Confirm the compute with the user, get
-a cluster, and `lc materialize <cluster>` (SKILL.md, *Get a cluster*). Done
-when `lc materialize --check` passes and the results you noted before are
-back — targets are spelled `fit` and `fit#baseline` now, not
-`baseline/fit`.
+`git status` should come out clean but for files git does not track.
 
-## 5. The report, the notes, sharing
+## 4. `lc upgrade finalize`
 
-- **The report** (`references/reporting.md`): in `myst.yml`, pin MySTRA and
-  the ASTRA theme to releases that read ASTRA 0.1. `lc init` leaves an
-  existing `myst.yml` as it is. Evidence is addressed by index
-  (`findings.sig.0`), not by id; the page's universe is the first one
-  written in `astra.yaml`, not the first file in `universes/`; `{astra:ref}`
-  is gone — a block's `:label:` and MyST's `{ref}` replace it. Build it and
-  read the diagnostics.
-- **`AGENTS.md`**: update its commands and anything naming the old states,
-  targets, manifests or `universes/` files, and add a Project Notes line
-  saying when and how the project was upgraded.
+```bash
+lc upgrade finalize          # --json for the same report as one object
+```
+
+It needs that commit and a clean tree, since each record it writes names
+the commit. For every result the old engine made, it reads the run manifest
+at the commit the upgrade began from, and adopts the result only where:
+
+- the command the upgraded analysis gives is the one the manifest ran, and
+  the options its universe selects are the manifest's;
+- each input's bytes, and each adopted result it reads, are those the
+  manifest read;
+- the result's file holds the bytes the manifest made;
+- no tracked file changed since the manifest's commit, apart from the spec,
+  prose, `myst.yml`, the environment files and this result's own verified
+  inputs: anything else may be code its recipe runs.
+
+It runs no recipe. When every result is adopted (or named to rebuild, in
+step 5), it moves an output now built once to its one place, writes each
+record, removes the manifests and whatever was not adopted, and commits that
+as one commit, with an `Adopted:` line naming each result's original commit.
+A result whose environment has moved since comes out `behind`, as any
+would. Results nothing made before the upgrade are listed as *unmade*.
+
+**Tell the user** which results were adopted, and so kept without compute,
+which will be rebuilt, which were never made, and the commit.
+
+## 5. When `finalize` refuses
+
+Nothing was written: it names each result and every reason. Sort them:
+
+- **The conversion caused it.** A command you reworded, an input you
+  reordered or renamed. Put it back exactly as the old spec had it, commit,
+  and run `finalize` again. Tell the user what you corrected.
+- **The result really differs.** Code edited after it was made, an input
+  changed, bytes not in this clone, a result that reads one that is refused.
+  Do not choose. **Show the user** each refused result with its reasons, how
+  long it took to make, and what follows each way:
+  - rebuild it: `lc upgrade finalize --rebuild <result>` for each (or
+    `--rebuild-unadopted` for all of them). Those are left `missing`, and
+    `lc materialize` makes them, at that compute;
+  - keep it: not possible through `lc upgrade` while a check fails. Offer to
+    file the case with the `feedback` skill, so the Lightcone team can help;
+  - wait: stop here; the upgrade stays in progress, and nothing is lost.
+
+  Pass `--rebuild` only for the results the user named.
+
+## 6. Check, and finish
+
+```bash
+lc status
+lc materialize --check
+```
+
+Adopted results are `ok` or `behind`; rebuilt and unmade ones are `missing`.
+If any are missing, confirm the compute with the user, get a cluster
+(SKILL.md, *Get a cluster*) and `lc materialize <cluster>`. Targets are
+spelled `fit` and `fit#baseline` now.
+
+Then, telling the user as you go:
+
+- **The report** (`references/reporting.md`): build it with `myst build`
+  and read the diagnostics. The page's universe is the first one written in
+  `astra.yaml`; evidence is addressed by index (`findings.sig.0`).
+- **`AGENTS.md`**: update its commands and anything naming old states,
+  targets, manifests or `universes/`, and add a Project Notes line saying
+  when the project was upgraded, which results were adopted and which were
+  rebuilt.
 - **Sharing**: the RO-Crate view is gone; a project is shared with
-  `lc publish` (`references/publishing.md`), whose two choices — who can
-  read it and where its data lives — are the user's. A project the old
-  engine already put on GitHub with `git push` has its commits there but
-  not its bytes; the first `lc publish` sends them.
+  `lc publish` (`references/publishing.md`), whose choices are the user's.
+  Check `lc status --files` for inputs with no read route, and offer to
+  register the original URL of each (`references/data.md`).
 
-## What changed, at a glance
+**Tell the user** the outcome in a few lines: the two commits, what was
+kept, what was rebuilt and what it cost, anything left for them.
 
-| Before (lc ≤ 0.5, ASTRA 0.0.x) | Now (lc ≥ 0.6, ASTRA 0.1) |
-|---|---|
-| `lc status`: `current` / `behind` / `stale` / `no recipe` | `ok` / `behind` / `stale` / `missing`, and `unfetched` on what a remote holds |
-| target `robust/fit` | target `fit#robust` (`fit` for every universe) |
-| `results/<u>/.<id>.manifest.json`, `lc`'s own run record | `.astra/records/<u>/<id>.<format>.json`, ASTRA's record, in git |
-| an output built in every universe | an output with no decisions, reading nothing per universe, is built once: `results/<id>.<format>` |
-| `universes/*.yaml`, decision `default:` | `universes:` in `astra.yaml`; no defaults |
-| input `source:` anywhere the recipe could read | input `path:` to a file in the project: `lc register` it from its URL or its place on disk, or keep a small one in git |
-| editing a declared script stales its outputs | still true; an undeclared script's edit stales nothing — `--refresh` its results |
-| license + `lc materialize` → `ro-crate-metadata.json` | `lc publish` → GitHub plus a data store |
-| `git annex get` for bytes | `lc fetch`; no git-annex command, ever |
-| the store held data and results | the store holds results and the data added to the project; a registered input stays at its URL or SSH archive |
+## Resume an upgrade in progress
+
+`.lightcone/upgrade.json` means `lc upgrade begin` ran and `finalize` has
+not succeeded. Do not run `begin` again: it refuses. **Tell the user** that
+an upgrade is in progress and where it stands, then:
+
+- spec still `version:`, or uncommitted changes: `begin` converted the
+  project, or failed part-way. Run `lc init` if `begin` failed in it, then
+  carry on from [step 2](#2-what-begin-left);
+- spec at 0.1 and committed: carry on from [step 4](#4-lc-upgrade-finalize).
+
+## Stop an upgrade
+
+`lc upgrade abort` only forgets the upgrade, by deleting the marker. What
+`begin` changed stays in the working tree, and any commit stays. **Tell the
+user** that, and ask before undoing anything: with nothing committed since
+`begin`, `git restore --source=HEAD --staged --worktree -- .` puts every
+tracked file back; a commit since needs a `git reset` of their choosing.

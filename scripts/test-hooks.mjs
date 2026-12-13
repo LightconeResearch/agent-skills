@@ -241,8 +241,8 @@ try {
   );
   assertIncludes("session/toolchain", context, "Could not run `astra info`");
 
-  // A spec written before ASTRA 0.1 → pointed at the upgrade reference,
-  // whatever astra then says about it.
+  // A spec written before ASTRA 0.1 → said to be unread, whatever astra then
+  // says about it.
   writeFileSync(join(project, "astra.yaml"), LEGACY_SPEC);
   context = parsedContext(
     "session/legacy",
@@ -250,7 +250,8 @@ try {
     "SessionStart",
   );
   assertIncludes("session/legacy", context, "predates ASTRA 0.1");
-  assertIncludes("session/legacy", context, "upgrading-from-0.0.md");
+  // The astra plugin names no upgrade path: that is the lightcone plugin's.
+  assertExcludes("session/legacy", context, "upgrad");
   writeFileSync(join(project, "astra.yaml"), SPEC);
 
   // Outside an ASTRA project → silent.
@@ -414,10 +415,10 @@ try {
   );
   // An lc that has `lc upgrade` is named as the way to do it; one without
   // the verb is not, since the agent would only meet a refusal.
-  assertExcludes(
+  assertIncludes(
     "lc/legacy-spec-no-verb",
     lcContext("lc/legacy-spec-no-verb", { version: floor, env: TUI }),
-    "lc upgrade begin",
+    "has no `lc upgrade`",
   );
   assertIncludes(
     "lc/legacy-spec-verb",
@@ -436,7 +437,7 @@ try {
     assertIncludes(
       label,
       lcContext(label, { version: floor, env: TUI, upgrade: true }),
-      "then run `lc upgrade finalize`",
+      "never run `lc upgrade begin` again",
     );
   }
   rmSync(join(project, ".lightcone"), { recursive: true, force: true });
