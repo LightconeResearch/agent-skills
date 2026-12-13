@@ -367,15 +367,15 @@ def test_a_failed_finalize_changes_nothing(
     def fail(*args: object, **kwargs: object) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr(api, "write_records", fail)
-    with pytest.raises(UpgradeError, match="changed nothing: disk full"):
-        upgrade.finalize(old)
+    with monkeypatch.context() as patched:
+        patched.setattr(api, "write_records", fail)
+        with pytest.raises(UpgradeError, match="changed nothing: disk full"):
+            upgrade.finalize(old)
 
     assert _git(old, "rev-parse", "HEAD").strip() == head
     assert _git(old, "status", "--porcelain", "--untracked-files=no") == ""
     assert (old / "results" / "baseline" / "count.txt").read_text() == "2\n"
     assert (old / upgrade.MARKER).exists()
-    monkeypatch.undo()
     assert set(upgrade.finalize(old).adopted) == {"fit#baseline", "count"}
 
 
