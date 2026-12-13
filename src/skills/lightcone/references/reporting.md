@@ -219,11 +219,15 @@ work around by typing the number.
   `{astra}` reference to the old id renders as innocuous humanized text
   rather than an error. Grep the report for the old id in the same change —
   nothing else will tell you.
-- `myst.yml` loads MySTRA from a `latest` URL and the ASTRA article theme
-  from its git repository, so both track their newest release. For a build
-  that reproduces, pin each to a tag: MySTRA's release asset
-  (`.../releases/download/v0.0.1/mystra.mjs`), the theme's tag archive
-  (`https://github.com/LightconeResearch/astra-article-theme/archive/refs/tags/v0.0.15.zip`).
+- `myst.yml` pins MySTRA to `v0.0.8` and the ASTRA article theme to `v0.0.16`,
+  the last releases that read this ASTRA (0.0.x); newer ones read ASTRA 0.1
+  only. A project scaffolded by an older `lc` may still load MySTRA from
+  `.../releases/latest/download/mystra.mjs` or the theme from
+  `astra-article-theme.git`, which will break when those move to 0.1: pin
+  them, with the user's agreement, to
+  `https://github.com/LightconeResearch/MySTRA/releases/download/v0.0.8/mystra.mjs`
+  and
+  `https://github.com/LightconeResearch/astra-article-theme/archive/refs/tags/v0.0.16.zip`.
   MyST caches the theme under `_build/templates/` and keeps using that copy;
   `myst clean --templates` fetches it afresh.
 - MySTRA is pre-1.0: syntax can change between releases. Where the preview
