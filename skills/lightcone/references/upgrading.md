@@ -13,6 +13,12 @@ what it could not, and then **keeps the old results** where it can check
 that each is what its recipe makes in the upgraded analysis. Your part is
 the list in between, and keeping the user informed at every step.
 
+**The point of an upgrade is to keep what was already made.** Every result
+in `results/` cost the user compute, sometimes days of it, and may already
+have been looked at, cited or shared. Treat each one as something to
+preserve, and a rebuild as the last resort, taken only with the user's yes
+after every way to keep the result has failed. Everything below serves that.
+
 - [The rules](#the-rules)
 - [0. Before you start](#0-before-you-start)
 - [1. `lc upgrade begin`](#1-lc-upgrade-begin)
@@ -26,6 +32,20 @@ the list in between, and keeping the user informed at every step.
 
 ## The rules
 
+- **Preserve every result you can.** `finalize` keeps a result only where
+  nothing it was made from has changed, so during an upgrade change
+  nothing a result is made from:
+  - convert the spec **as written**: keep every command, option, input,
+    input order and output id exactly as the old spec has them, even where
+    you would write them differently. Tidy them after `finalize`, as an
+    ordinary change, if the user wants;
+  - edit no code, no data and no recipe, and run no `uv add`, until
+    `finalize` has committed: a code change after a result was made is
+    enough to refuse it. Changes the user wants go after the upgrade;
+  - touch nothing in `results/` and no manifest: `finalize` reads them.
+    Never delete, move or regenerate a result yourself;
+  - after `finalize`, do not remake an adopted result: no `--refresh` on
+    it, even when it is `behind`, unless the user asks.
 - **Keep the user informed.** An upgrade rewrites their spec and decides the
   fate of every result they have, some of which took hours to make. Tell
   them before each step what it will do, and after it what it did, in a few
@@ -132,7 +152,9 @@ Two things `begin` does not decide either way:
   look before you change the location.
 
 **Tell the user** each item you did, and ask about each that is theirs, one
-at a time, with what each answer would mean for the analysis.
+at a time, with what each answer would mean for the analysis, and which
+results it would put at risk. Where two answers are both sound, prefer the
+one that leaves every command, option and input as it was.
 
 ## 3. Validate, and commit
 
@@ -188,8 +210,11 @@ which will be rebuilt, which were never made, and the commit.
 Nothing was written: it names each result and every reason. Sort them:
 
 - **The conversion caused it.** A command you reworded, an input you
-  reordered or renamed. Put it back exactly as the old spec had it, commit,
-  and run `finalize` again. Tell the user what you corrected.
+  reordered or renamed, a code file you touched. Put it back exactly as it
+  was, commit, and run `finalize` again. Tell the user what you corrected.
+  Exhaust this first: compare each refused result's reasons with what the
+  upgrade changed (`git diff <base> HEAD`, the base being in
+  `.lightcone/upgrade.json`) before concluding a result really differs.
 - **The result really differs.** Code edited after it was made, an input
   changed, bytes not in this clone, a result that reads one that is refused.
   Do not choose. **Show the user** each refused result with its reasons, how
@@ -201,7 +226,9 @@ Nothing was written: it names each result and every reason. Sort them:
     file the case with the `feedback` skill, so the Lightcone team can help;
   - wait: stop here; the upgrade stays in progress, and nothing is lost.
 
-  Pass `--rebuild` only for the results the user named.
+  Pass `--rebuild` only for the results the user named, never
+  `--rebuild-unadopted` as a shortcut to finish: each result it drops is
+  compute the user paid for.
 
 ## 6. Check, and finish
 
