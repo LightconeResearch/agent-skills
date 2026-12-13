@@ -11,8 +11,8 @@ Run it with uv, from the project's root:
     uv run --script <this file> finalize   [--rebuild RESULT]... [--rebuild-unadopted] [--json]
     uv run --script <this file> abort
 
-It ships with the lightcone plugin, beside the guide that drives it
-(references/upgrading.md), and goes away with it once no such project is
+It ships as the lightcone plugin's `upgrade` skill, beside the guide that
+drives it (that skill's SKILL.md), and goes away with it once no such project is
 left. It reads what lc 0.5 and older wrote (an ``astra.yaml`` with
 ``version: "0.0.x"``, ``universes/*.yaml``, the run manifests
 ``results/<universe>/.<output>.manifest.json``) and writes ASTRA 0.1 through

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["astra-tools==0.3.0", "pyyaml>=6"]
+# dependencies = ["astra-tools==x.y.z", "pyyaml>=6"]
 # ///
 """Bring a Lightcone project made before ASTRA 0.1 to ASTRA 0.1, keeping its results.
 
@@ -11,8 +11,8 @@ Run it with uv, from the project's root:
     uv run --script <this file> finalize   [--rebuild RESULT]... [--rebuild-unadopted] [--json]
     uv run --script <this file> abort
 
-It ships with the lightcone plugin, beside the guide that drives it
-(references/upgrading.md), and goes away with it once no such project is
+It ships as the lightcone plugin's `upgrade` skill, beside the guide that
+drives it (that skill's SKILL.md), and goes away with it once no such project is
 left. It reads what lc 0.5 and older wrote (an ``astra.yaml`` with
 ``version: "0.0.x"``, ``universes/*.yaml``, the run manifests
 ``results/<universe>/.<output>.manifest.json``) and writes ASTRA 0.1 through

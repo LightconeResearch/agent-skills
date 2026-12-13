@@ -1,4 +1,4 @@
-# Tests for the lightcone skill's upgrade script (src/skills/lightcone/scripts/upgrade.py),
+# Tests for the lightcone skill's upgrade script (src/skills/upgrade/scripts/upgrade.py),
 # which brings a project made before ASTRA 0.1 to it. Real git and ASTRA, at the
 # astra-tools the plugin pins; `lc` is a stand-in. Goes away with the script.
 name: upgrade-script
@@ -6,7 +6,7 @@ name: upgrade-script
 on:
   pull_request:
     paths:
-      - "src/skills/lightcone/scripts/**"
+      - "src/skills/upgrade/scripts/**"
       - "tests/upgrade/**"
       - "scripts/test-upgrade.sh"
       - "skills.config.json"

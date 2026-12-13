@@ -1,3 +1,17 @@
+---
+name: upgrade
+description: >
+  Upgrade a Lightcone project made before ASTRA 0.1 (with lc 0.5 or older)
+  to ASTRA 0.1, keeping the results it can verify, with the script this
+  skill ships. Use when a project's astra.yaml has `version:` instead of
+  `spec_version:`, when it has a universes/ folder or
+  results/<universe>/.<output>.manifest.json files, when
+  .lightcone/upgrade.json exists (an upgrade in progress), when every `lc`
+  verb refuses the spec as invalid ASTRA, or when the user asks to "upgrade
+  the project", "migrate to ASTRA 0.1" or "convert the spec". Not for
+  upgrading the lc CLI itself.
+---
+
 # Upgrading a project made before ASTRA 0.1
 
 Read this when a project's `astra.yaml` has `version: "0.0.x"` where ASTRA
@@ -9,7 +23,8 @@ at [Resume](#resume-an-upgrade-in-progress). Such a project was made with
 it until it is upgraded.
 
 The upgrade is a script this skill ships: `scripts/upgrade.py`, in this
-skill's folder (the session-start hook names its full path). Run it with uv,
+skill's folder (the lightcone plugin's session-start hook names its full
+path). Run it with uv,
 from the project's root:
 
 ```bash
@@ -78,10 +93,16 @@ after every way to keep the result has failed. Everything below serves that.
 
 ## 0. Before you start
 
-- `lc --version` must be the release this skill pins, or newer (SKILL.md,
-  *Before you drive `lc`*): the script runs `lc init`, and what it writes
+- `lc --version` must be the release the lightcone skill pins, or newer
+  (the lightcone skill, *Before you drive `lc`*): the script runs `lc init`, and what it writes
   is for that `lc` to read. It also needs `uv`, which installed `lc`. Never
   convert the project by hand instead.
+- In a sandbox, the script needs more than reading the project: network
+  the first time (uv fetches the astra-tools it pins) and writes to uv's
+  cache, and `finalize` commits, so it writes `.git`. Codex's default
+  sandbox allows none of these. When a run is refused for that, ask the
+  user to approve it outside the sandbox, saying why; never work around
+  it.
 - The tree must be clean: `git status`. Leave anything uncommitted to the
   user to commit or stash.
 - Note what exists, so you can say afterwards what came back:
@@ -131,10 +152,10 @@ written, so the validator points at it too. Each item, and what it takes:
 
 | Left as written | What 0.1 wants | Yours, or the user's? |
 |---|---|---|
-| an input `source:` that is a URL, an absolute path, or outside the project | a file in the project: `lc register <url-or-path> data/<name>` (`references/data.md`) and `path: data/<name>`, under the same id; or an output built once whose recipe gets it | The user's: where the bytes live, and whether a download may change, are their choice |
+| an input `source:` that is a URL, an absolute path, or outside the project | a file in the project: `lc register <url-or-path> data/<name>` (the lightcone skill, on data) and `path: data/<name>`, under the same id; or an output built once whose recipe gets it | The user's: where the bytes live, and whether a download may change, are their choice |
 | `type: analysis`, `from:`, `ref:`, `use_outputs:` on an input | a declaration under `analyses:`, its outputs read by address | The user's |
 | an output with no `type`, `format` or `recipe.command` | all three. An output nothing makes is not an output | The user's: write the recipe, or drop the output |
-| `when:` on an output or a decision | an entry of `switches:` with the gating decision and the cases (`uvx astra-tools@0.3.0 spec switch`) | The user's: it is a modelling choice |
+| `when:` on an output or a decision | an entry of `switches:` with the gating decision and the cases (`uvx astra-tools@x.y.z spec switch`) | The user's: it is a modelling choice |
 | `from:` on an output or a decision | read the other analysis's output, or name its decision, by address | Yours where the target is plain, else the user's |
 | inline `analyses:` | each a folder with its own `astra.yaml`, declared as `analyses: {<id>: {path: <folder>}}`; a part with no decisions of its own folds into the parent instead | The user's |
 | `narrative:` | prose in the report (`index.md`), the field removed | Yours: move it as written |
@@ -152,11 +173,11 @@ Two things `begin` does not decide either way:
   citing every universe's. Ask the user whether the claim rests on one
   universe's result (`fit#baseline`) before pinning it.
 - **Quotes.** ASTRA 0.1 checks each quote on the page its location gives.
-  Run `uvx astra-tools@0.3.0 validate --verify-evidence`. Cache each paper
+  Run `uvx astra-tools@x.y.z validate --verify-evidence`. Cache each paper
   in the edition its pages were taken from: an arXiv preprint and the
   journal version paginate differently. A journal DOI is added from its PDF,
   after checking that the PDF is the paper that DOI names (title, authors,
-  journal reference): `uvx astra-tools@0.3.0 paper add <doi> --pdf <file>`.
+  journal reference): `uvx astra-tools@x.y.z paper add <doi> --pdf <file>`.
   A quote that is on another page than its location says needs the user's
   look before you change the location.
 
@@ -168,8 +189,8 @@ one that leaves every command, option and input as it was.
 ## 3. Validate, and commit
 
 ```bash
-uvx astra-tools@0.3.0 validate --verify-evidence
-uvx astra-tools@0.3.0 info
+uvx astra-tools@x.y.z validate --verify-evidence
+uvx astra-tools@x.y.z info
 git diff --stat
 ```
 
@@ -251,12 +272,12 @@ lc materialize --check
 
 Adopted results are `ok` or `behind`; rebuilt and unmade ones are `missing`.
 If any are missing, confirm the compute with the user, get a cluster
-(SKILL.md, *Get a cluster*) and `lc materialize <cluster>`. Targets are
+(the lightcone skill, *Get a cluster*) and `lc materialize <cluster>`. Targets are
 spelled `fit` and `fit#baseline` now.
 
 Then, telling the user as you go:
 
-- **The report** (`references/reporting.md`): build it with `myst build`
+- **The report** (the lightcone skill, on reporting): build it with `myst build`
   and read the diagnostics. The page's universe is the first one written in
   `astra.yaml`; evidence is addressed by index (`findings.sig.0`).
 - **`AGENTS.md`**: update its commands and anything naming old states,
@@ -264,9 +285,9 @@ Then, telling the user as you go:
   when the project was upgraded, which results were adopted and which were
   rebuilt.
 - **Sharing**: the RO-Crate view is gone; a project is shared with
-  `lc publish` (`references/publishing.md`), whose choices are the user's.
+  `lc publish` (the lightcone skill, on publishing), whose choices are the user's.
   Check `lc status --files` for inputs with no read route, and offer to
-  register the original URL of each (`references/data.md`).
+  register the original URL of each (the lightcone skill, on data).
 
 **Tell the user** the outcome in a few lines: the two commits, what was
 kept, what was rebuilt and what it cost, anything left for them.
