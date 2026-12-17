@@ -59,9 +59,9 @@ materialize first when the user wants what they share to be current.
 **A registered input stays with its source.** Where one comes from a folder
 no SSH address reaches, `lc publish` warns that clones on other machines
 cannot fetch it: register it again on the same path with `--ssh HOST:/PATH`
-(`references/data.md`). A file of the commit whose bytes are in neither this
-clone nor the store stops the publication; publishing from a clone that
-holds them sends them.
+(`references/data.md`). A file the store should get whose bytes are in
+neither this clone nor the store stops the publication; publishing from a
+clone that holds them sends them.
 
 ## Publishing again
 

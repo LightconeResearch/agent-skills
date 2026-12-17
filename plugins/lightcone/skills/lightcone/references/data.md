@@ -34,11 +34,11 @@ this table:
 
 **A file just `git add`ed under `data/` goes to the store.** The project's
 own config sends everything there to git-annex, and `lc publish` sends it to
-the store with the results, where anyone who can read the project can read
-it. If a file has no route on this table (a large file that exists only on
-the user's laptop, say), where it should live is the user's call: under
-`data/` like this, or at a URL or on a shared disk reached by SSH, from
-where you register it.
+the store with the results, where whoever can read the store can read it:
+on a public project with Git LFS, everyone. If a file has no route on this
+table (a large file that exists only on the user's laptop, say), where it
+should live is the user's call: under `data/` like this, or at a URL or on a
+shared disk reached by SSH, from where you register it.
 
 `lc register SOURCE PROJECT_PATH` is the same verb for every source. It
 stages a git-annex pointer at `PROJECT_PATH`, pinned to the exact bytes by
