@@ -49,22 +49,21 @@ whole arrangement exists to prevent.
 ## Load a MySTRA that reads ASTRA 0.1
 
 A project scaffolded by the pinned `lc` already has this. Its `myst.yml` pins
-MySTRA v0.1.0rc2 and the ASTRA article theme v0.1.0rc1, the release
-candidates that read ASTRA 0.1. GitHub's `latest` URLs skip release
-candidates, so they would fetch releases from before it.
+MySTRA v0.1.0 and the ASTRA article theme v0.1.0, the releases that read
+ASTRA 0.1.
 
-A project scaffolded by an older `lc` still loads both from `latest`. That
-fetches MySTRA v0.0.8 and an article theme from before MySTRA 0.1, and
-neither can read this analysis. Re-running `lc init` does not fix this,
-because it never rewrites a `myst.yml` that exists. Pin both in `myst.yml`
-yourself:
+A project scaffolded by an older `lc` loads both from `latest`, or pins
+their release candidates. Both work today, as `latest` fetches v0.1.0, but
+`latest` follows whatever is released next, which may not read this
+analysis. Re-running `lc init` does not change this, because it never
+rewrites a `myst.yml` that exists. Pin both in `myst.yml` yourself:
 
 ```yaml
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0/mystra.mjs
 site:
-  template: https://github.com/astra-project/astra-theme/releases/download/v0.1.0rc1/astra-article-theme.zip
+  template: https://github.com/astra-project/astra-theme/releases/download/v0.1.0/astra-article-theme.zip
 ```
 
 For several pages with navigation and search, take `astra-book-theme.zip`
@@ -114,7 +113,7 @@ The plain `myst build` prints a `⚠️ … rendering a plain label` warning for
 it. Nothing in the page shows the error, and `myst start` buries the warning,
 so a mistyped or renamed id can stay in a report for a long time. After
 renaming anything, grep the report for the old id, and check the ids you
-reference against `uvx astra-tools@0.3.0rc5 info`.
+reference against `uvx astra-tools@0.3.0 info`.
 
 ## Paths
 

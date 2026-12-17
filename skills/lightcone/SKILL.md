@@ -30,7 +30,7 @@ it — each committed with ASTRA's record of how it was made, under `.astra/`.
 | Picking up an existing project | `lc status`, then summarize before asking what is next |
 | A project whose `astra.yaml` has `version:`, not `spec_version:` | `references/upgrading.md` — before anything else |
 | Anything that executes — `lc run`, `lc materialize` | [Get a cluster](#get-a-cluster) first |
-| A data file the analysis reads: a URL, a path elsewhere on disk, a file the user hands you | `references/data.md`: `lc register`, never a bare `git add` under `data/` |
+| A data file the analysis reads: a URL, a path elsewhere on disk, a file the user hands you | `references/data.md`: whether to `lc register` it or `git add` it under `data/` |
 | Writing or debugging a script | `lc run <cluster> -- <argv>` — the sandbox a recipe gets |
 | Producing a result for real | [Make a result](#make-a-result) |
 | A bigger or remote shape, GPUs, recipe `resources:` | `references/compute.md` |
@@ -47,7 +47,7 @@ The user installs the CLI once, on their machine, and that is the whole
 setup — it puts `lc` (and git-annex) on their PATH:
 
 ```bash
-uv tool install lightcone-cli==0.6.0rc4
+uv tool install lightcone-cli==0.6.0rc5
 ```
 
 Name that version so the install selects the release this skill was
@@ -59,7 +59,7 @@ checklist:
   check, already run by the session-start hook. Don't repeat it. You are all good.
 - **Seen the hook report a problem?** It names the remedy and who runs it.
 - **Seen neither?** Run `lc --version` yourself — this skill assumes
-  `lightcone-cli==0.6.0rc4` or newer. Silence is not an all-clear: the skill
+  `lightcone-cli==0.6.0rc5` or newer. Silence is not an all-clear: the skill
   also ships without that hook, and a subagent never sees session start.
   Remedies are in `references/diagnosis.md`.
 
@@ -127,8 +127,9 @@ session.
    data file the recipe reads is an input: a file at a path under `data/`,
    declared by that `path`. Bring it in with `lc register` from its URL or
    from where it sits on disk, or keep a small hand-made file in git:
-   `references/data.md` has the commands. A file merely `git add`ed there
-   has no read route, and `lc publish` refuses the project. A recipe
+   `references/data.md` has the commands. A file `git add`ed there instead
+   is the project's own: `lc publish` sends it to the project's store, for
+   whoever can read the store. A recipe
    needing more than one CPU, a set amount of RAM or a GPU declares it
    under `recipe.resources` (`references/compute.md`).
 3. **Commit your edits**, by path: `git add src/ astra.yaml && git commit`.
@@ -165,7 +166,7 @@ no data: the result's `address` (`fit#robust`), its `content_hash` and
 `size`, and under `generated_by` the `commit` the run started from, each
 input's `entry`, hash and size, the `environment` (`urn:lightcone:env:…`),
 the `runner` and its version, and when it ran. Read it to answer how a
-result came to be — `uvx astra-tools@0.3.0rc5 history lineage <address>` walks
+result came to be — `uvx astra-tools@0.3.0 history lineage <address>` walks
 it back through git; never write one. Name one output at a time while
 integrating, so each intermediate can be inspected rather than debugged
 from the bottom of a long trace.
@@ -299,13 +300,13 @@ has inputs and outputs, and keep it open.
   cloning carries neither the environment nor the git-annex setup the
   project needs to store its files. Then `lc fetch` brings the bytes you
   want to read.
-- **Large files are already handled, but data comes in through
-  `lc register`.** Config the project carries sends what is under `data/`
-  and `results/` to git-annex, so `git add` / `git commit` of your code and
-  spec is right anywhere in the tree. A data file is the exception: register
-  it from its URL or its path (`references/data.md`). Never run a git-annex
-  command yourself. `lc register` pins, `lc fetch` reads bytes, `lc publish`
-  sends them.
+- **Large files are already handled, but data from elsewhere comes in
+  through `lc register`.** Config the project carries sends what is under
+  `data/` and `results/` to git-annex, so `git add` / `git commit` of your
+  code and spec is right anywhere in the tree. A data file that has a home
+  elsewhere, a URL or a shared disk, is the exception: register it from
+  there (`references/data.md`). Never run a git-annex command yourself.
+  `lc register` pins, `lc fetch` reads bytes, `lc publish` sends them.
 - **A registered file may be an empty link outside `lc`.** `cat
   data/raw.fits` can fail with `No such file or directory` while a recipe
   reads it fine: the bytes sit in their archive, not in this clone. Read it

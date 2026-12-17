@@ -5,7 +5,7 @@ on a website, a file on the cluster's shared disk, a table the user has
 on their laptop, a result of another project. Every input is one file at a
 path inside the project, declared in `astra.yaml` by that `path` and
 tracked by git. What changes is **where its bytes live**, and that decides
-whether the project can be published.
+where a collaborator's clone reads them from.
 
 - [Pick the route](#pick-the-route)
 - [A file on the web: register its URL](#a-file-on-the-web-register-its-url)
@@ -18,10 +18,11 @@ whether the project can be published.
 
 ## Pick the route
 
-The project's store, the one `lc publish` sends bytes to, holds **results
-only**. It does not hold inputs. A collaborator's clone reads each input from
-where it came from: git, a URL, or an SSH address. So ask the user where the
-file comes from, and pick from this table:
+The project's store, the one `lc publish` sends bytes to, holds results and
+the data added to the project, never a file registered from outside it. A
+collaborator's clone reads a registered file from where it came from: a URL
+or an SSH address. So ask the user where the file comes from, and pick from
+this table:
 
 | The file is… | Do | Its bytes live | A clone reads it from |
 |---|---|---|---|
@@ -31,15 +32,13 @@ file comes from, and pick from this table:
 | Small, written by hand, and nowhere else (a config table, a short CSV) | keep it in git, [below](#a-small-file-that-exists-only-here-keep-it-in-git) | git | the clone itself |
 | Made by a command: an API query, a simulation | an output built once, whose recipe makes it | the store, as a result | the store |
 
-**Never just `git add` a data file under `data/`.** The project's own
-config sends everything there to git-annex, and that commits fine,
-validates fine and runs fine. But the bytes are then only in this clone,
-with no read route, and `lc publish` refuses the project: `needs <key>: no
-advertised read route. Register a reachable SSH archive or a versioned HTTPS
-URL.` If a file has no route on this table (a large file that exists only on
-the user's laptop, say), tell the user it cannot be shared like that. They
-decide where it should live (a URL, or a shared disk reached by SSH), and
-you register it from there.
+**A file just `git add`ed under `data/` goes to the store.** The project's
+own config sends everything there to git-annex, and `lc publish` sends it to
+the store with the results, where whoever can read the store can read it:
+on a public project with Git LFS, everyone. If a file has no route on this
+table (a large file that exists only on the user's laptop, say), where it
+should live is the user's call: under `data/` like this, or at a URL or on a
+shared disk reached by SSH, from where you register it.
 
 `lc register SOURCE PROJECT_PATH` is the same verb for every source. It
 stages a git-annex pointer at `PROJECT_PATH`, pinned to the exact bytes by
@@ -110,8 +109,8 @@ lc register /global/cfs/survey/night17/raw.fits data/survey/night17/raw.fits
   kept in git-annex's own log, which `lc publish` sends. It applies to every
   file of that archive. Each reader uses their own SSH login and needs read
   access to the folder, and rsync on both ends. Without an `--ssh` address
-  `lc publish` refuses any result that reads the file: a path on this machine
-  is no address for anyone else.
+  `lc publish` warns that clones on other machines cannot fetch the file: a
+  path on this machine is no address for anyone else.
 - **A file only on the user's laptop** (`~/Downloads/…`) registers fine
   for working here, but no one else can reach it. If it is public, register
   its URL on the same path as well, and both routes serve one pin.
@@ -167,9 +166,9 @@ publishing. Git keeps every version forever and GitHub refuses a file over
    advertised addresses (`routes`), and `availability` on this machine:
    `available locally`, `mounted file readable` (`verification pending`
    until a read checks it), or `unavailable here`. It contacts nothing.
-4. **Before sharing**, `lc publish --check` says which inputs a clone could
-   not read, and why (`references/publishing.md`). It is the only check
-   that contacts the addresses.
+4. **Before sharing**, `lc publish --check` lists what it would send, and
+   warns about a registered file no SSH or HTTPS address reaches
+   (`references/publishing.md`).
 
 ## Reading a registered file
 
