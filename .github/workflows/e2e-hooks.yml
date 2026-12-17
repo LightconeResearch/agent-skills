@@ -38,18 +38,15 @@ jobs:
         with:
           node-version: 22
 
-      # Claude Code stays on `latest` on purpose: this repo changes rarely but
-      # the harnesses ship weekly, and hook dispatch has regressed upstream
-      # before (openai/codex#16430). Running `latest` makes this workflow the
-      # early warning for that class of breakage.
-      # Codex is pinned to an exact version: its model catalog and default
-      # model change with each release, and the Codex leg pins `--model
-      # gpt-6-luna` (scripts/e2e-hooks.mjs), which must exist in that catalog.
-      # Bump this pin on purpose, and check the model still exists
-      # (`codex debug models`). The trade-off: a Codex hook-dispatch
-      # regression now shows up only when someone bumps the pin.
+      # Latest of both CLIs on purpose: this repo changes rarely but the
+      # harnesses ship weekly, and hook dispatch has regressed upstream before
+      # (openai/codex#16430). Running `latest` makes this workflow the early
+      # warning for that class of breakage.
+      # The legs pin small models (scripts/e2e-hooks.mjs: haiku, gpt-6-luna).
+      # When a newer CLI or the provider drops a pinned model, that leg fails
+      # with a clear model error: update the pin then.
       - name: Install harness CLIs
-        run: npm install -g @anthropic-ai/claude-code @openai/codex@0.178.0
+        run: npm install -g @anthropic-ai/claude-code @openai/codex
 
       # The astra hooks shell out to `uvx astra-tools@<pin>` for real (the
       # spec declares no stubs), so the runner needs uv — a missing uv shows
