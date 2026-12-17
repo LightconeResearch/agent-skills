@@ -40,7 +40,7 @@ Always invoke the `astra` CLI through uv's pinned runner, exactly as written
 everywhere in this document:
 
 ```bash
-uvx astra-tools@0.3.0rc5 <command>
+uvx astra-tools@0.3.0 <command>
 ```
 
 Never run a bare `astra` found on PATH — its version is unknown and may not
@@ -53,25 +53,25 @@ yourself.)
 
 The CLI serves everything this skill deliberately does not repeat:
 
-- `uvx astra-tools@0.3.0rc5 guide` — the complete agent briefing on the format:
+- `uvx astra-tools@0.3.0 guide` — the complete agent briefing on the format:
   core concepts, worked examples, the authoring workflow and judgment (what
   deserves to be a decision, when to split out a declared analysis,
   universes, evidence), and the format rules. **Read it before any
   substantial authoring or restructuring work.**
-- `uvx astra-tools@0.3.0rc5 spec` — the field-level ground truth, served in sync
+- `uvx astra-tools@0.3.0 spec` — the field-level ground truth, served in sync
   with the schema the validator enforces: no argument prints the concept map;
-  `uvx astra-tools@0.3.0rc5 spec <term>` prints one concept in full (the mode to
-  reach for while editing); `uvx astra-tools@0.3.0rc5 spec --full` prints the
+  `uvx astra-tools@0.3.0 spec <term>` prints one concept in full (the mode to
+  reach for while editing); `uvx astra-tools@0.3.0 spec --full` prints the
   entire reference (long).
-- `uvx astra-tools@0.3.0rc5 info` — the analysis as it resolves: its inputs,
+- `uvx astra-tools@0.3.0 info` — the analysis as it resolves: its inputs,
   outputs, decisions, each universe's selections, and every analysis it
   declares.
-- `uvx astra-tools@0.3.0rc5 view <universe>` — what one universe builds: each
+- `uvx astra-tools@0.3.0 view <universe>` — what one universe builds: each
   result planned in it, where its file goes, what each entry reads, and its
   command exactly as it runs. Check a recipe's expansion here, before
   anything runs it.
 
-Re-validate after every change: `uvx astra-tools@0.3.0rc5 validate` with no
+Re-validate after every change: `uvx astra-tools@0.3.0 validate` with no
 argument checks every analysis under the current directory, each with every
 analysis it declares.
 
@@ -81,7 +81,7 @@ The validator reads git as well as the file, so a correct `astra.yaml` can
 still fail for reasons outside it:
 
 - **The analysis is in a git working tree** (`NOT_IN_REPOSITORY`).
-  `uvx astra-tools@0.3.0rc5 init` makes one when there is none.
+  `uvx astra-tools@0.3.0 init` makes one when there is none.
 - **An input is one file, tracked in git** (`INPUT_NOT_TRACKED`): declare
   `path: data/catalog.csv` *and* `git add data/catalog.csv` — staged is
   enough to validate. It sits in the analysis's own folder, outside
@@ -123,7 +123,7 @@ universes, and how a finding says which universe's result it rests on.
 Placeholders name entries exactly as listed, pins included:
 `{inputs.fit#robust}`.
 
-`uvx astra-tools@0.3.0rc5 status` gives each result that has a record its
+`uvx astra-tools@0.3.0 status` gives each result that has a record its
 record status — `unchanged`, `stale` (something it is made from changed
 since its record's commit) or `missing` — its bytes, `present` or `absent`,
 and why; then each evidence with the status of what it cites. Results with
@@ -135,7 +135,7 @@ unfetched input is `stale` until it is fetched. A result is made from its
 output's command, inputs in order and their content, decisions and the
 options selected, format, and the results it reads. Code is recorded, not
 compared: an edited script stales nothing until a rebuild gives other bytes.
-`uvx astra-tools@0.3.0rc5 history timeline|lineage|get|find <address>` reads a
+`uvx astra-tools@0.3.0 history timeline|lineage|get|find <address>` reads a
 result's records back through git. Where a runner is in use, its own status
 verb adds what it alone knows (the environment, what a clone has fetched) —
 prefer it there.
@@ -170,22 +170,22 @@ findings:
 The `paper` utilities manage the literature side end to end:
 
 1. **Cache the source at authoring time.** An arXiv paper downloads by its
-   DOI: `uvx astra-tools@0.3.0rc5 paper add 10.48550/arXiv.2008.03833` (pass
+   DOI: `uvx astra-tools@0.3.0 paper add 10.48550/arXiv.2008.03833` (pass
    `--version N` to pin a revision). **Nothing else downloads**: for any
    other DOI, ask the user for the PDF and add it with
-   `uvx astra-tools@0.3.0rc5 paper add <doi> --pdf <file>`. Papers live in the
+   `uvx astra-tools@0.3.0 paper add <doi> --pdf <file>`. Papers live in the
    user's astra cache (`ASTRA_CACHE_DIR` moves it), not in the project.
 2. **Pull exact quotes from the cached PDF** —
-   `uvx astra-tools@0.3.0rc5 paper path <doi>` prints the cached file's path so
+   `uvx astra-tools@0.3.0 paper path <doi>` prints the cached file's path so
    you can open it and copy the supporting text *verbatim* into
    `quote.exact`; add `prefix`/`suffix` (~20–100 chars on either side) when
    the exact string occurs more than once, and the page as
    `location: {value: page=N}`. Write every quote as if a machine will look
    for it — one will.
 3. **Verify before you're done** —
-   `uvx astra-tools@0.3.0rc5 paper verify-quotes <doi>` checks one paper's
+   `uvx astra-tools@0.3.0 paper verify-quotes <doi>` checks one paper's
    quotes in one pass (below);
-   `uvx astra-tools@0.3.0rc5 validate --verify-evidence` checks every quote in
+   `uvx astra-tools@0.3.0 validate --verify-evidence` checks every quote in
    the analysis, each as an error at its line where it fails:
    `EVIDENCE_PAPER_MISSING` (not cached), `EVIDENCE_PAPER_UNREADABLE`, or
    `EVIDENCE_QUOTE_NOT_FOUND` — which includes a quote found only on another
@@ -199,11 +199,11 @@ written as `astra.yaml` writes them, and returns each quote's `state` —
 ```bash
 echo '[{"quote": {"exact": "…", "prefix": "…", "suffix": "…"},
         "location": {"value": "page=6"}}]' \
-  | uvx astra-tools@0.3.0rc5 paper verify-quotes <doi> [--version N]
+  | uvx astra-tools@0.3.0 paper verify-quotes <doi> [--version N]
 ```
 
-`uvx astra-tools@0.3.0rc5 paper list` shows the cache;
-`uvx astra-tools@0.3.0rc5 paper show <doi>` prints a cached paper's metadata.
+`uvx astra-tools@0.3.0 paper list` shows the cache;
+`uvx astra-tools@0.3.0 paper show <doi>` prints a cached paper's metadata.
 Evidence citing an output is skipped by `--verify-evidence`; its standing is
 `astra status`'s.
 
@@ -215,20 +215,20 @@ layers evolve, and the choice of runner stays yours — so don't encode
 runner-specific behavior into the spec.
 
 ```bash
-uvx astra-tools@0.3.0rc5 init [DIRECTORY]                        # Scaffold an empty analysis (and a git repository)
-uvx astra-tools@0.3.0rc5 validate [FILE]                         # Validate every analysis here, or one (run after every change)
-uvx astra-tools@0.3.0rc5 validate --verify-evidence              # + verify every quote against its cached paper
-uvx astra-tools@0.3.0rc5 guide                                   # Full agent briefing on the format (read before authoring)
-uvx astra-tools@0.3.0rc5 spec [TERM|--full]                      # Schema reference (see above)
-uvx astra-tools@0.3.0rc5 info [-d|-i|-o]                         # The analysis as it resolves, its universes and declared analyses
-uvx astra-tools@0.3.0rc5 view UNIVERSE                           # What one universe builds, commands expanded
-uvx astra-tools@0.3.0rc5 status [--all]                          # How each built result (--all: every one) and evidence stands
-uvx astra-tools@0.3.0rc5 history timeline|lineage|get|find ADDR  # A result's records through git history
-uvx astra-tools@0.3.0rc5 paper add DOI [--version N] [--pdf F]   # Cache a paper (arXiv downloads; anything else needs --pdf)
-uvx astra-tools@0.3.0rc5 paper list                              # List cached papers
-uvx astra-tools@0.3.0rc5 paper show DOI                          # Show metadata for a cached paper
-uvx astra-tools@0.3.0rc5 paper path DOI [--version N]            # Print the cached PDF's path
-uvx astra-tools@0.3.0rc5 paper verify-quotes DOI                 # Batch-verify quotes; reads a JSON list from stdin
+uvx astra-tools@0.3.0 init [DIRECTORY]                        # Scaffold an empty analysis (and a git repository)
+uvx astra-tools@0.3.0 validate [FILE]                         # Validate every analysis here, or one (run after every change)
+uvx astra-tools@0.3.0 validate --verify-evidence              # + verify every quote against its cached paper
+uvx astra-tools@0.3.0 guide                                   # Full agent briefing on the format (read before authoring)
+uvx astra-tools@0.3.0 spec [TERM|--full]                      # Schema reference (see above)
+uvx astra-tools@0.3.0 info [-d|-i|-o]                         # The analysis as it resolves, its universes and declared analyses
+uvx astra-tools@0.3.0 view UNIVERSE                           # What one universe builds, commands expanded
+uvx astra-tools@0.3.0 status [--all]                          # How each built result (--all: every one) and evidence stands
+uvx astra-tools@0.3.0 history timeline|lineage|get|find ADDR  # A result's records through git history
+uvx astra-tools@0.3.0 paper add DOI [--version N] [--pdf F]   # Cache a paper (arXiv downloads; anything else needs --pdf)
+uvx astra-tools@0.3.0 paper list                              # List cached papers
+uvx astra-tools@0.3.0 paper show DOI                          # Show metadata for a cached paper
+uvx astra-tools@0.3.0 paper path DOI [--version N]            # Print the cached PDF's path
+uvx astra-tools@0.3.0 paper verify-quotes DOI                 # Batch-verify quotes; reads a JSON list from stdin
 ```
 
 Every reporting command takes `--json`; `--help` on any of them is the

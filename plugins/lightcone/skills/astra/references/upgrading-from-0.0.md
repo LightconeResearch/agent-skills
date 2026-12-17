@@ -86,7 +86,7 @@ changes; a pinned input is refused if its bytes change.
 | no `recipe`, or `recipe` without `command` | required: `recipe.command`. An output nothing makes is not an output — write its recipe, or drop it |
 | `recipe.container:` | removed: the environment is the runner's |
 | `from:` | removed: read another analysis's output by address in `inputs` |
-| `when:` | removed: an output exists in a universe when what it reads is built there. Read the conditional thing through a **switch**, an entry of `switches:` with the gating `decision` and `cases` naming it only for the options where it exists (`uvx astra-tools@0.3.0rc5 spec switch`) |
+| `when:` | removed: an output exists in a universe when what it reads is built there. Read the conditional thing through a **switch**, an entry of `switches:` with the gating `decision` and `cases` naming it only for the options where it exists (`uvx astra-tools@0.3.0 spec switch`) |
 
 Placeholders keep their meaning — `{output}`, `{inputs}`,
 `{inputs.<entry>}`, `{decisions.<entry>}` — and each names an entry of the
@@ -131,7 +131,7 @@ only what they change.
 Cached papers now live in the user's astra cache. On Linux that is still
 `~/.cache/astra`; on macOS it moved to `~/Library/Caches/astra`, so papers
 cached there by an older astra need `paper add` again. Then run
-`uvx astra-tools@0.3.0rc5 validate --verify-evidence`: 0.1 checks a quote on
+`uvx astra-tools@0.3.0 validate --verify-evidence`: 0.1 checks a quote on
 the page its location gives, so a quote that passed before can fail now.
 
 ## Sub-analyses become declared folders
@@ -165,12 +165,12 @@ better flat.
 
 ## Check the result
 
-1. `uvx astra-tools@0.3.0rc5 validate` until clean — the codes name each rule
+1. `uvx astra-tools@0.3.0 validate` until clean — the codes name each rule
    at its line.
-2. `uvx astra-tools@0.3.0rc5 info` and `uvx astra-tools@0.3.0rc5 view <universe>`:
+2. `uvx astra-tools@0.3.0 info` and `uvx astra-tools@0.3.0 view <universe>`:
    each universe selects what the old one did, and each command expands as
    the old recipe did.
-3. `uvx astra-tools@0.3.0rc5 validate --verify-evidence` if the analysis cites
+3. `uvx astra-tools@0.3.0 validate --verify-evidence` if the analysis cites
    papers.
 
 Results made under 0.0.x have no 0.1 record, so every result is `missing`

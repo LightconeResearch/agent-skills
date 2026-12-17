@@ -156,7 +156,7 @@ publishing. Git keeps every version forever and GitHub refuses a file over
        path: data/catalog.fits
    ```
 
-   An input has no `type` or `format`. Then `uvx astra-tools@0.3.0rc5 validate`.
+   An input has no `type` or `format`. Then `uvx astra-tools@0.3.0 validate`.
 2. **Commit** what `lc register` staged (`git status` shows the pointer,
    and sometimes a line added to a `.gitattributes`) together with the spec:
    `git add astra.yaml && git commit -m "Register the catalog"`.

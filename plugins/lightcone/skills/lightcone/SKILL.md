@@ -47,7 +47,7 @@ The user installs the CLI once, on their machine, and that is the whole
 setup — it puts `lc` (and git-annex) on their PATH:
 
 ```bash
-uv tool install lightcone-cli==0.6.0rc4
+uv tool install lightcone-cli==0.6.0rc5
 ```
 
 Name that version so the install selects the release this skill was
@@ -59,7 +59,7 @@ checklist:
   check, already run by the session-start hook. Don't repeat it. You are all good.
 - **Seen the hook report a problem?** It names the remedy and who runs it.
 - **Seen neither?** Run `lc --version` yourself — this skill assumes
-  `lightcone-cli==0.6.0rc4` or newer. Silence is not an all-clear: the skill
+  `lightcone-cli==0.6.0rc5` or newer. Silence is not an all-clear: the skill
   also ships without that hook, and a subagent never sees session start.
   Remedies are in `references/diagnosis.md`.
 
@@ -165,7 +165,7 @@ no data: the result's `address` (`fit#robust`), its `content_hash` and
 `size`, and under `generated_by` the `commit` the run started from, each
 input's `entry`, hash and size, the `environment` (`urn:lightcone:env:…`),
 the `runner` and its version, and when it ran. Read it to answer how a
-result came to be — `uvx astra-tools@0.3.0rc5 history lineage <address>` walks
+result came to be — `uvx astra-tools@0.3.0 history lineage <address>` walks
 it back through git; never write one. Name one output at a time while
 integrating, so each intermediate can be inspected rather than debugged
 from the bottom of a long trace.

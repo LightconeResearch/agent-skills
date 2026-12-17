@@ -64,7 +64,7 @@ Keep every id. What only a Lightcone project brings to it:
   advice is unchanged all the same — keep the analysis flat unless a part is
   a genuine unit of its own.
 
-Validate as you go: `uvx astra-tools@0.3.0rc5 validate`. An input that is not
+Validate as you go: `uvx astra-tools@0.3.0 validate`. An input that is not
 yet tracked fails `INPUT_NOT_TRACKED` until you `git add` it.
 
 ## 2. Clear what the old engine left
@@ -85,7 +85,7 @@ writes it back.
 
 ```bash
 lc init                              # repairs .gitattributes, restores results/README.md
-uvx astra-tools@0.3.0rc5 validate
+uvx astra-tools@0.3.0 validate
 git add astra.yaml .gitattributes results/README.md data/ && git commit -m "Upgrade to ASTRA 0.1"
 ```
 
