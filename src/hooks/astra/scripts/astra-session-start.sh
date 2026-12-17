@@ -47,6 +47,7 @@ input=$(cat) # astra-state.sh reads the session id from it; the rest comes from 
 # checksum and state file (keyed by this session's id) come from
 # astra-state.sh, shared with validate-on-save.sh.
 . "$(dirname "$0")/astra-state.sh"
+astra_state_checksum
 [ -n "$state_file" ] && printf '%s' "$state_now" > "$state_file" 2>/dev/null
 
 # JSON-escape $1 into $escaped. Written for bash 3.2 too (macOS's

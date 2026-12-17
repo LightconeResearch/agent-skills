@@ -65,6 +65,7 @@ esac
 # the last one for this session (see astra-state.sh). The SessionStart hook
 # writes the same checksum, so reads before an edit stay silent.
 . "$(dirname "$0")/astra-state.sh"
+astra_state_checksum
 
 case "$input" in
     *'"tool_name":"Bash"'*|*'"tool_name": "Bash"'*)

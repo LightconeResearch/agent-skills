@@ -336,6 +336,78 @@ try {
     if (!existsSync(join(stateDir, STATE, `validated-${id}`)))
       throw new Error(`bash/other-session: no state file named validated-${id}`);
 
+  // The checksum covers every astra.yaml that `astra validate` can read, not
+  // only ./astra.yaml. With no FILE, astra validates each analysis it finds
+  // under the session directory (it does not enter hidden folders,
+  // node_modules, venv, __pycache__ or results), and the analysis at the top
+  // of the git repository, which reads its sub-analyses by address anywhere
+  // in the repository. A shell edit to any of them must validate; one in a
+  // folder astra never enters must not.
+  const expectValidation = (label, command, cwd = project) => {
+    const before = uvxCalls().length;
+    parsedContext(label, run("validate-on-save.sh", bashPayload(command), bashEnv, cwd), "PostToolUse");
+    if (uvxCalls().length !== before + 1) throw new Error(`${label}: expected exactly one validation`);
+  };
+  const expectSilence = (label, command, cwd = project) =>
+    assertSilent(label, run("validate-on-save.sh", bashPayload(command), bashEnv, cwd), uvxCalls().length);
+  const stageSpec = join(project, "stage", "astra.yaml");
+  mkdirSync(join(project, "stage", "deeper"), { recursive: true });
+  writeFileSync(stageSpec, SPEC);
+  expectValidation("bash/nested-new", "cat > stage/astra.yaml");
+  expectSilence("bash/nested-read", "cat stage/astra.yaml");
+  writeFileSync(stageSpec, SPEC + "# edited by shell\n");
+  expectValidation("bash/nested-edit", "printf '# edited\\n' >> stage/astra.yaml");
+  writeFileSync(join(project, "stage", "deeper", "astra.yaml"), SPEC);
+  expectValidation("bash/nested-deeper", "cat > stage/deeper/astra.yaml");
+  rmSync(join(project, "stage", "deeper", "astra.yaml"));
+  expectValidation("bash/nested-removed", "rm stage/deeper/astra.yaml");
+
+  // Moving bytes from one analysis's astra.yaml to another's is a change,
+  // even though the concatenated content is the same.
+  writeFileSync(join(project, "astra.yaml"), SPEC + "# AB\n");
+  writeFileSync(stageSpec, SPEC);
+  expectValidation("bash/redistribute-setup", "cat > astra.yaml");
+  writeFileSync(join(project, "astra.yaml"), SPEC + "# A");
+  writeFileSync(stageSpec, "B\n" + SPEC);
+  expectValidation("bash/redistribute", "cat > stage/astra.yaml");
+
+  // Folders astra never enters: a change there validates nothing.
+  for (const dir of [".hidden", "node_modules", "venv", "__pycache__", "results"]) {
+    mkdirSync(join(project, dir, "x"), { recursive: true });
+    writeFileSync(join(project, dir, "x", "astra.yaml"), "vendored: true\n");
+    expectSilence(`bash/skipped ${dir}`, `cat > ${dir}/x/astra.yaml`);
+    rmSync(join(project, dir), { recursive: true });
+  }
+
+  // A folder symlink is not entered (astra does not follow one either), so
+  // a link back up the tree cannot make the walk loop.
+  if (POSIX) {
+    symlinkSync(project, join(project, "stage", "loop"));
+    expectSilence("bash/symlink-loop", "cat stage/astra.yaml");
+    rmSync(join(project, "stage", "loop"));
+  }
+  rmSync(join(project, "stage"), { recursive: true });
+  expectValidation("bash/nested-gone", "rm -r stage # astra.yaml");
+
+  // A session that starts in a sub-analysis of a git repository: astra
+  // validates the analysis at the repository's top, which reads every
+  // sub-analysis it declares, so a shell edit to the top's astra.yaml or to a
+  // sibling sub-analysis's must validate too.
+  const repo = join(scratch, "repo");
+  for (const dir of ["stage", "other"]) mkdirSync(join(repo, dir), { recursive: true });
+  for (const f of ["astra.yaml", join("stage", "astra.yaml"), join("other", "astra.yaml")])
+    writeFileSync(join(repo, f), SPEC);
+  const git = spawnSync("git", ["init", "-q", repo], { encoding: "utf8" });
+  if (git.status !== 0) throw new Error(`bash/repo: git init failed ${git.error ?? ""}\n${git.stderr}`);
+  const inStage = join(repo, "stage");
+  expectValidation("bash/repo-first", "cat astra.yaml", inStage);
+  expectSilence("bash/repo-read", "cat ../astra.yaml", inStage);
+  writeFileSync(join(repo, "astra.yaml"), SPEC + "# top edited\n");
+  expectValidation("bash/repo-top", "printf '# top\\n' >> ../astra.yaml", inStage);
+  writeFileSync(join(repo, "other", "astra.yaml"), SPEC + "# sibling edited\n");
+  expectValidation("bash/repo-sibling", "printf '# sibling\\n' >> ../other/astra.yaml", inStage);
+  expectSilence("bash/repo-then-silent", "cat ../other/astra.yaml", inStage);
+
   // No usable session id → the gate is off, so a shell read validates every
   // time and no state file is written: missing, empty, a path-like value,
   // or two different session_id keys in one payload (one inside tool_input).
