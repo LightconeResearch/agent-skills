@@ -441,6 +441,12 @@ function codexLeg() {
             "codex",
             [
               "exec", "--skip-git-repo-check",
+              // Pin a small model, like the Claude leg's haiku: without
+              // --model, Codex runs its newest default (gpt-6.3-astra on
+              // 0.178.0), the most expensive tier, only to trigger hooks.
+              // gpt-6-luna is the smallest current model in Codex's catalog
+              // (`codex debug models`) and is available with an API key.
+              "--model", "gpt-6-luna",
               // Plugin-bundled hooks require an interactive trust review
               // before they run; this flag is the documented escape hatch for
               // automation, and everything here is a throwaway home running
