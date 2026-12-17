@@ -67,8 +67,8 @@ Stage banner: **ANALYSIS STRUCTURE**
   registered by its URL, and a file on a disk outside the project by its
   path, left where it is: `lc register <url-or-path> data/<name>`. A small
   hand-made file stays in git. A file a command makes, such as an API query,
-  is an output built once. Don't copy a dataset into `data/` and `git add`
-  it: it then has no read route and the project cannot be published.
+  is an output built once. Don't copy into `data/` a dataset that has a URL
+  or a place on a shared disk: register it from there.
 
 Update `astra.yaml` with `inputs` and `outputs`, validate it, then open the
 Lightcone studio on it (`references/studio.md`). The user sees the analysis

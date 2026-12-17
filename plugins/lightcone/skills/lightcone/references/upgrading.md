@@ -47,14 +47,11 @@ Keep every id. What only a Lightcone project brings to it:
   it is now the only record of those choices.
 - **Inputs must be files in the project.** The old sandbox let a recipe
   read a declared `source:` anywhere; this one reads only the project tree.
-  An input already under `data/` keeps its file: `source:` → `path:`. The
-  store now takes results only, so where `lc publish --check` reports such
-  an input with `no advertised read route`, register its original URL or
-  location on a new path (`references/data.md`), or keep it in git if it is
-  small. One
-  outside the project is registered where it is:
-  `lc register /its/path data/<name>`, or `lc register <url> data/<name>`
-  for one that was downloaded, then `path: data/<name>` under the same id.
+  An input already under `data/` keeps its file: `source:` → `path:`, and
+  `lc publish` sends it to the store with the results. One outside the
+  project is registered where it is: `lc register /its/path data/<name>`, or
+  `lc register <url> data/<name>` for one that was downloaded, then
+  `path: data/<name>` under the same id.
 - **Every output needs a recipe.** An output the old `lc status` listed as
   `no recipe` needs its `recipe.command` now, or has to go.
 - **Authors** are no part of ASTRA 0.1: move them to `myst.yml`
@@ -136,4 +133,4 @@ back — targets are spelled `fit` and `fit#baseline` now, not
 | editing a declared script stales its outputs | still true; an undeclared script's edit stales nothing — `--refresh` its results |
 | license + `lc materialize` → `ro-crate-metadata.json` | `lc publish` → GitHub plus a data store |
 | `git annex get` for bytes | `lc fetch`; no git-annex command, ever |
-| the store held data and results | the store holds results; each input needs a read route (URL, SSH archive, or git) |
+| the store held data and results | the store holds results and the data added to the project; a registered input stays at its URL or SSH archive |

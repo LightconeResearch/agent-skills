@@ -127,8 +127,9 @@ session.
    data file the recipe reads is an input: a file at a path under `data/`,
    declared by that `path`. Bring it in with `lc register` from its URL or
    from where it sits on disk, or keep a small hand-made file in git:
-   `references/data.md` has the commands. A file merely `git add`ed there
-   has no read route, and `lc publish` refuses the project. A recipe
+   `references/data.md` has the commands. A file `git add`ed there instead
+   is the project's own: `lc publish` sends it to the project's store, for
+   anyone who can read the project. A recipe
    needing more than one CPU, a set amount of RAM or a GPU declares it
    under `recipe.resources` (`references/compute.md`).
 3. **Commit your edits**, by path: `git add src/ astra.yaml && git commit`.
