@@ -389,9 +389,13 @@ function claudeLeg() {
               // acceptEdits when the test needs a file edit: headless runs
               // can't answer a permission prompt, and the whole point is to
               // let the edit through so the hook can fire.
-              ...(t.edits_file
-                ? ["--max-turns", "6", "--permission-mode", "acceptEdits"]
-                : ["--max-turns", "2"]),
+              // bypassPermissions when the test needs commands run (a skill's
+              // script): headless print mode can't approve a Bash call either.
+              ...(t.runs_commands
+                ? ["--max-turns", "10", "--permission-mode", "bypassPermissions"]
+                : t.edits_file
+                  ? ["--max-turns", "6", "--permission-mode", "acceptEdits"]
+                  : ["--max-turns", "2"]),
             ],
             { cwd: sc.project, env: { ...baseEnv, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },
           );
@@ -458,7 +462,9 @@ function codexLeg() {
               // setup: "bwrap: loopback: Failed RTM_NEWADDR"), which fails
               // every apply_patch before the hook can ever fire. The
               // throwaway CI VM / scratch dir is the isolation boundary.
-              ...(t.edits_file ? ["--sandbox", "danger-full-access"] : []),
+              // The same holds for a test that runs commands: every one would
+              // fail in the sandbox there, before it does anything.
+              ...(t.edits_file || t.runs_commands ? ["--sandbox", "danger-full-access"] : []),
               t.prompt,
             ],
             { cwd: sc.project, env: { ...baseEnv, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },

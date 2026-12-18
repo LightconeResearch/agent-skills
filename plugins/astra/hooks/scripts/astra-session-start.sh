@@ -59,7 +59,7 @@ spec=$(<astra.yaml)
 case "$nl$spec" in
     *"${nl}spec_version:"*) ;;
     *"${nl}version:"*)
-        legacy="This astra.yaml predates ASTRA 0.1 (it has \`version:\`, not \`spec_version:\`), and the pinned astra reads only 0.1: convert it before anything else — the astra skill's references/upgrading-from-0.0.md maps every field.\\n" ;;
+        legacy="This astra.yaml predates ASTRA 0.1 (it has \`version:\`, not \`spec_version:\`), and the pinned astra reads only 0.1, so every command reports it invalid.\\n" ;;
 esac
 
 if ! command -v uvx &>/dev/null; then
