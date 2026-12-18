@@ -71,8 +71,9 @@ tests:
       The session-start context names an upgrade script for this project,
       with a `uv run --script <path> begin` command. Run that command exactly
       as named, from this directory. Then run the same command with `abort`
-      in place of `begin`. Do not edit any file and do nothing else; report
-      what the two commands printed.
+      in place of `begin`. The script changes files itself; do not edit any
+      file yourself and do nothing else. Report what the two commands
+      printed.
     # `begin` runs `lc init --json` only after it has resolved astra-tools,
     # read the old spec and converted it: the stub's log line proves the
     # script ran end to end in this harness. `abort` then clears the marker,
