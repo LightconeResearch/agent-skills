@@ -1,0 +1,52 @@
+# Hermetic hook tests (npm test: scripts/validate.mjs + scripts/test-hooks.mjs)
+# on every OS the plugin's bash hooks run on: Linux, macOS (stock bash 3.2 is
+# first on PATH there), and Windows (Git Bash, which GitHub's Windows runners
+# ship). No secrets and no real harness: uvx is stubbed. The live harness
+# checks are in e2e-hooks.yml.
+name: hook-tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: hook-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Windows runners check out with core.autocrlf=true, which turns every
+      # text file CRLF; the build's frontmatter parser and its byte-for-byte
+      # "generated files in sync" check both expect the LF the repo stores.
+      # (Hook scripts are LF on every checkout anyway: .gitattributes.)
+      - name: Keep LF on checkout
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Record what the hooks will see on this OS: the bash in use and the
+      # temp dir the state folder goes under (${TMPDIR:-/tmp}).
+      - name: Show bash and temp dir
+        run: |
+          echo "bash: $(command -v bash) — $BASH_VERSION"
+          echo "UID=$UID TMPDIR=${TMPDIR:-<unset>}"
+          d="${TMPDIR:-/tmp}"; echo "state parent: $d"
+          if command -v cygpath >/dev/null; then echo "as Windows path: $(cygpath -w "$d")"; fi
+
+      - run: npm test

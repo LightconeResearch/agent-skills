@@ -5,3 +5,7 @@
 manifest.json linguist-generated=true
 skills/** linguist-generated=true
 plugins/** linguist-generated=true
+
+# Hook scripts run under bash on every OS, Windows included (Git Bash). Keep
+# them LF on checkout: a CRLF script fails in bash with `$'\r': command not found`.
+*.sh text eol=lf
