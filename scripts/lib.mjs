@@ -17,6 +17,9 @@ function filesUnder(relDir) {
   const out = [];
   const visit = (rel) => {
     for (const name of readdirSync(join(ROOT, rel)).sort()) {
+      // Python's bytecode cache, left by running a skill's script locally:
+      // never part of what ships.
+      if (name === "__pycache__" || name.endsWith(".pyc")) continue;
       const child = `${rel}/${name}`;
       const st = statSync(join(ROOT, child));
       if (st.isDirectory()) visit(child);
@@ -29,7 +32,8 @@ function filesUnder(relDir) {
 
 // --- Tool pins -------------------------------------------------------------
 // Each plugin may declare `tools: { <name>: <version> }` — the CLI tools its
-// skills and hooks invoke via `uvx <name>@<version>`. Canonical src/skills/
+// skills and hooks invoke via `uvx <name>@<version>` (or, for an npm
+// package such as the studio, `npx <name>@<version>`). Canonical src/skills/
 // and src/hooks/ never carry a concrete version: they write the literal
 // `@x.y.z` placeholder, and the build substitutes each bundling plugin's
 // EFFECTIVE pins — merged over its dependency closure, own entries win — when
@@ -39,7 +43,7 @@ function filesUnder(relDir) {
 // updating.
 
 const PIN_SCAN_DIRS = ["src/skills", "src/hooks"];
-export const PIN_SCAN_EXTS = /\.(md|sh|json|ya?ml)$/;
+export const PIN_SCAN_EXTS = /\.(md|sh|json|ya?ml|py)$/;
 export const PIN_PLACEHOLDER = "x.y.z";
 
 /** The frontmatter keys the Agent Skills spec defines — the portable set.
@@ -57,7 +61,7 @@ export const SPEC_FIELDS = new Set([
 // A tool invocation whose placeholder survived pin substitution (the tool name
 // sits right before the separator — prose mentions of "@x.y.z" don't match).
 export const UNPINNED_RE = /[A-Za-z0-9_-]+(?:@|==)x\.y\.z/;
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function declaredTools(plugin) {
   return Object.fromEntries(

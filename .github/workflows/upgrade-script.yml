@@ -1,0 +1,29 @@
+# Tests for the lightcone skill's upgrade script (src/skills/upgrade/scripts/upgrade.py),
+# which brings a project made before ASTRA 0.1 to it. Real git and ASTRA, at the
+# astra-tools the plugin pins; `lc` is a stand-in. Goes away with the script.
+name: upgrade-script
+
+on:
+  pull_request:
+    paths:
+      - "src/skills/upgrade/scripts/**"
+      - "tests/upgrade/**"
+      - "scripts/test-upgrade.sh"
+      - "skills.config.json"
+      - ".github/workflows/upgrade-script.yml"
+  push:
+    branches: [main, preview]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v6
+      - name: Test the upgrade script
+        run: scripts/test-upgrade.sh

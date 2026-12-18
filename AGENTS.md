@@ -23,6 +23,14 @@ namespaced by plugin name (e.g. `/astra:astra`, `/lightcone:lightcone`).
   against real headless Claude Code and Codex sessions. To cover a new
   plugin, add a spec here — no runner changes needed.
 
+## Branches
+
+`main` is the stable install channel and `preview` the opt-in one. Open
+feature PRs against `preview` (`gh pr create --base preview`), never against
+`main`. Bump the plugin versions in each such PR, because merging it is what
+ships to preview users. A release is a PR from `preview` into `main`, merged
+unchanged. Details are in [CONTRIBUTING.md](CONTRIBUTING.md#branches-and-releases).
+
 ## Documentation lives in another repo
 
 User-facing documentation is not kept here. It lives in
@@ -135,6 +143,7 @@ zero-dep and reconciled them to the three-target need.
   each bundling plugin's pin from its `tools` map in `skills.config.json` —
   and open with the **Prerequisites** preflight: confirm the pinned CLI
   resolves, point to the uv install docs if `uvx` is missing, and discover
-  command syntax with `--help` rather than guessing.
+  command syntax with `--help` rather than guessing. An npm tool is pinned
+  the same way: `npx -y @lightcone-research/studio@x.y.z`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full add-a-skill walkthrough.

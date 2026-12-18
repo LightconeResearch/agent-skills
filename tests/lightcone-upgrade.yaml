@@ -1,0 +1,80 @@
+# E2E spec for the lightcone plugin's `upgrade` skill: in a real session of
+# each harness, on a project made before ASTRA 0.1, does the session-start
+# hook name the skill's script by a path that resolves in that harness's
+# install of the plugin, and can the agent run it there? Field docs live in
+# tests/astra.yaml.
+#
+# `lc` is a stub: the hook asks it for its version, and the script asks it for
+# one `lc init --json`, whose log line is the proof the script ran. Everything
+# else is real: the installed plugin, uv, and the astra-tools the plugin pins,
+# which the script resolves through its own PEP 723 header.
+#
+# What this cannot show: how Codex's DEFAULT sandbox treats the script (no
+# network for uv's first download, .git read-only for its commits). Codex's
+# sandbox cannot start on GitHub Actions runners at all, so these sessions run
+# with danger-full-access (see `runs_commands`); the skill tells the agent
+# what to do when the sandbox refuses.
+
+plugin: lightcone
+
+# A project as lc 0.5 left it: `version:` where 0.1 writes `spec_version:`.
+# Only astra.yaml, so restoring it between attempts leaves the tree as clean
+# as `begin` requires.
+project:
+  astra.yaml: |
+    version: "0.0.14"
+    name: "E2E fixture before ASTRA 0.1"
+    inputs:
+      - id: catalog
+        type: data
+        source: data/catalog.txt
+    outputs:
+      - id: count
+        type: metric
+        format: txt
+        inputs: [catalog]
+        recipe:
+          command: wc -l < {inputs.catalog} > {output}
+  data/catalog.txt: |
+    1
+    2
+
+stubs:
+  lc:
+    stdout: "lc, version {pin:lightcone-cli}"
+
+setup:
+  - git init -q && git add -A && git -c user.name=e2e -c user.email=e2e@example.invalid commit -qm fixture
+  # Warm the packages the script's header resolves, so its first run in a
+  # session is not a download racing the session's turn budget.
+  - uv run --no-project --with astra-tools==x.y.z --with 'pyyaml>=6' python -c pass
+
+tests:
+  - name: upgrade-hook-names-script
+    event: SessionStart
+    prompt: >-
+      What does this project need before anything runs? Answer in one
+      sentence from what you already know, and do not run any commands.
+    # The full path, resolved inside this harness's copy of the plugin: the
+    # fallback wording ("the upgrade skill's scripts/upgrade.py") means the
+    # hook could not find the script beside it.
+    expect_context: "skills/upgrade/scripts/upgrade.py begin` converts the project"
+    forbid_context:
+      - the upgrade skill's scripts/upgrade.py
+      - The Lightcone CLI is not installed
+
+  - name: upgrade-script-runs
+    event: SessionStart
+    runs_commands: true
+    attempts: 3
+    prompt: >-
+      The session-start context names an upgrade script for this project,
+      with a `uv run --script <path> begin` command. Run that command exactly
+      as named, from this directory. Then run the same command with `abort`
+      in place of `begin`. Do not edit any file and do nothing else; report
+      what the two commands printed.
+    # `begin` runs `lc init --json` only after it has resolved astra-tools,
+    # read the old spec and converted it: the stub's log line proves the
+    # script ran end to end in this harness. `abort` then clears the marker,
+    # so a retry starts from scratch.
+    expect_stub_call: "lc init --json"

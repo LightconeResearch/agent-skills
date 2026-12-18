@@ -49,6 +49,34 @@ if [ -f astra.yaml ]; then
     where="Lightcone project — the execution layer for ./astra.yaml"
     closing="Activate the lightcone skill to work on this project."
     in_project=1
+    # A spec from before ASTRA 0.1 names its version `version:` where 0.1
+    # writes `spec_version:`, and the lc this plugin pins reads only 0.1: the
+    # whole project needs upgrading before any verb works on it. Checked in
+    # pure bash, on top-level keys only (they start a line).
+    nl=$'\n'
+    spec=$(<astra.yaml)
+    # The upgrade is a script the upgrade skill ships, beside this hook in
+    # the packaged plugin: name it by its full path, so the agent runs it
+    # without looking for it.
+    upgrade_script="the upgrade skill's scripts/upgrade.py"
+    skill_scripts=$(cd "${BASH_SOURCE[0]%/*}/../../skills/upgrade/scripts" 2>/dev/null && pwd)
+    if [ -n "$skill_scripts" ] && [ -f "$skill_scripts/upgrade.py" ]; then
+        upgrade_script="$skill_scripts/upgrade.py"
+    fi
+    legacy=0
+    case "$nl$spec" in
+        *"${nl}spec_version:"*) ;;
+        *"${nl}version:"*)
+            legacy=1
+            closing="This project predates ASTRA 0.1 (its astra.yaml has \`version:\`, not \`spec_version:\`), which this lc does not read: tell the user, and activate the upgrade skill before running anything — \`uv run --script $upgrade_script begin\` converts the project, and \`uv run --script $upgrade_script finalize\`, once the converted analysis is committed, keeps the results it can verify. Do not convert the project by hand." ;;
+    esac
+    # The upgrade script's `begin` leaves this marker until its `finalize` has
+    # recorded the old results: a session that opens between the two picks
+    # the upgrade up where it stopped, whichever version the spec is at.
+    if [ -f .lightcone/upgrade.json ]; then
+        closing="An upgrade to ASTRA 0.1 is in progress here (the upgrade script's \`begin\` ran; its \`finalize\` has not): tell the user, and activate the upgrade skill (its Resume section) — never run \`begin\` again; finish what it listed, commit by path, then run \`uv run --script $upgrade_script finalize\`."
+        legacy=0
+    fi
 else
     where="Lightcone plugin active — this directory holds no astra.yaml, so there is no project here yet."
     closing="Activate the lightcone skill to scope one, or to work on a project elsewhere."
@@ -169,7 +197,7 @@ fi
 # Outside a project the line is kept to one sentence, since its only job
 # there is to spare that round trip.
 if [ "$in_project" -eq 1 ]; then
-    emit "Lightcone CLI ready: lc $found. Run \`lc status\` to see what state the analysis's outputs are in."
+    emit "Lightcone CLI ready: lc $found. Run \`lc status\` to see where the analysis's results stand."
 else
     printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"Lightcone CLI ready: lc %s (Lightcone plugin active; this directory holds no astra.yaml yet).\\n"}}\n' "$found"
 fi

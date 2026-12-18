@@ -26,6 +26,10 @@ and other compatible agents.
 Some plugins have Python dependencies that install themselves on first use.
 The only prerequisite is `uv`: [https://docs.astral.sh/uv/getting-started/installation/](https://docs.astral.sh/uv/getting-started/installation/).
 
+The `lightcone` plugin can also open the Lightcone studio, a view of the
+analysis in the browser. That needs [Node.js](https://nodejs.org/) 20.19 or
+newer, and the first launch downloads about 250 MB.
+
 ## 🛒 Add the marketplace
 
 One-time setup: register this repository as a plugin marketplace in your
@@ -71,7 +75,7 @@ Open **Plugins** from the arrow beside **Create** and add the
 | Plugin | Skills | Adds |
 |---|---|---|
 | **`astra`** | `astra` | authoring guidance for [ASTRA](#-skills) analysis specs (`astra.yaml`); validate-on-save & session-start hooks |
-| **`lightcone`** | `lightcone`, `feedback`, `astra` | end-to-end guidance for working on a Lightcone project with the `lc` CLI — scoping, implementation, materialization, publishing, and reporting bugs or feedback on the stack as GitHub issues. Bundles the `astra` plugin (skill + hooks), so installing `lightcone` alone gets the full stack — don't install `astra` alongside it |
+| **`lightcone`** | `lightcone`, `feedback`, `astra` | end-to-end guidance for working on a Lightcone project with the `lc` CLI — scoping, implementation, materialization, publishing, showing decisions and results in the Lightcone studio, and reporting bugs or feedback on the stack as GitHub issues. Bundles the `astra` plugin (skill + hooks), so installing `lightcone` alone gets the full stack — don't install `astra` alongside it |
 
 ## 🚀 Install a plugin
 
@@ -116,6 +120,51 @@ Open **Plugins** from the arrow beside **Create**, then search for and install
 `astra`. Invoke `/astra:astra`.
 
 </details>
+
+## 🧪 Preview channel
+
+`main` is the stable release, and what the commands above install. The
+`preview` branch carries the next release ahead of time: changes land there
+first and reach `main` once they hold up. It may expect pre-release versions of
+`astra-tools` and `lightcone-cli`.
+
+To follow it, register the marketplace from the `preview` branch. Both
+branches use the same marketplace name, `lightcone-research`, so remove the
+stable one first; removing it also uninstalls its plugins.
+
+<details>
+<summary><b>Claude Code</b></summary>
+
+```bash
+claude plugin marketplace remove lightcone-research
+claude plugin marketplace add 'LightconeResearch/agent-skills#preview'
+claude plugin install lightcone@lightcone-research
+
+# Later, pick up new preview changes (then restart the session)
+claude plugin marketplace update lightcone-research
+claude plugin update lightcone@lightcone-research
+```
+
+</details>
+
+<details>
+<summary><b>Codex CLI</b></summary>
+
+```bash
+codex plugin marketplace remove lightcone-research
+codex plugin marketplace add LightconeResearch/agent-skills --ref preview
+codex plugin add lightcone@lightcone-research
+
+# Later, pick up new preview changes
+codex plugin marketplace upgrade lightcone-research
+```
+
+</details>
+
+To go back to stable, run the same three commands without `#preview` or
+`--ref preview`. The `lc` CLI is installed separately and doesn't switch back
+with the plugin, so also reinstall the `lightcone-cli` version the stable
+plugin asks for.
 
 ## 🧰 Skills-only install (any agent)
 
