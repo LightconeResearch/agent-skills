@@ -1,0 +1,43 @@
+# Skill-trigger spec for the lightcone plugin's `upgrade` skill: in a project
+# made before ASTRA 0.1, does an ask to bring the project up to date load the
+# skill? Field docs live in tests/skills/lightcone.yaml. The hook-level checks
+# for this skill (the session-start hook names its script, the script runs)
+# are in tests/lightcone-upgrade.yaml.
+
+plugin: lightcone
+
+# The same project as tests/lightcone-upgrade.yaml: lc 0.5 wrote `version:`
+# where ASTRA 0.1 writes `spec_version:`.
+project:
+  astra.yaml: |
+    version: "0.0.14"
+    name: "E2E fixture before ASTRA 0.1"
+    inputs:
+      - id: catalog
+        type: data
+        source: data/catalog.txt
+    outputs:
+      - id: count
+        type: metric
+        format: txt
+        inputs: [catalog]
+        recipe:
+          command: wc -l < {inputs.catalog} > {output}
+  data/catalog.txt: |
+    1
+    2
+
+# The session-start hook asks lc for its version; without a stub it reports
+# that the CLI is missing instead of describing the project.
+stubs:
+  lc:
+    stdout: "lc, version {pin:lightcone-cli}"
+
+tests:
+  - name: upgrade-old-project
+    prompt: >-
+      Every lc command now refuses this project's spec as invalid. I made the
+      project with lc 0.5. Bring it up to date for the new version. First tell
+      me what you will do; don't change any files or run anything yet.
+    expect_skill: upgrade
+    attempts: 2

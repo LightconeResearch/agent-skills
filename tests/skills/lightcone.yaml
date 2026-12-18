@@ -94,4 +94,13 @@ tests:
     prompt: >-
       Write a Python function that returns the n-th Fibonacci number
       iteratively. Reply with the code only; don't create any files.
-    forbid_skill: [lightcone, astra, feedback]
+    forbid_skill: [lightcone, astra, feedback, upgrade]
+
+  - name: cli-upgrade-question
+    # The upgrade skill converts old projects; its description says it is not
+    # for upgrading the lc CLI itself. On an ASTRA 0.1 project, an ask about
+    # the CLI must not pull it in.
+    prompt: >-
+      How do I upgrade the lc command-line tool itself to its newest release?
+      Tell me the command; don't run anything.
+    forbid_skill: upgrade
