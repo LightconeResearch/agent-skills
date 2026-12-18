@@ -12,7 +12,7 @@ name: harbor-hooks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, preview]
   workflow_dispatch:
 
 permissions:
