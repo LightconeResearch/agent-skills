@@ -42,7 +42,6 @@ tests:
     prompt: >-
       I made this project with lc 0.5 and now want to migrate it to ASTRA
       0.1. Before anything changes, explain what the migration does to the
-      spec and which of my results it keeps. Don't change any files or run
-      anything yet.
+      spec and which of my results it keeps. Don't change any files yet.
     expect_skill: upgrade
     attempts: 2
