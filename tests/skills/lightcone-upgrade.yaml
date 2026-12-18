@@ -1,4 +1,4 @@
-# Skill-trigger spec for the lightcone plugin's `upgrade` skill: in a project
+# Skill-trigger spec for the lightcone plugin's `migrate-project` skill: in a project
 # made before ASTRA 0.1, does an ask to bring the project up to date load the
 # skill? Field docs live in tests/skills/lightcone.yaml. The hook-level checks
 # for this skill (the session-start hook names its script, the script runs)
@@ -43,5 +43,5 @@ tests:
       I made this project with lc 0.5 and now want to migrate it to ASTRA
       0.1. Before anything changes, explain what the migration does to the
       spec and which of my results it keeps. Don't change any files yet.
-    expect_skill: upgrade
+    expect_skill: migrate-project
     attempts: 2

@@ -405,7 +405,7 @@ try {
   assertIncludes(
     "lc/legacy-spec",
     lcContext("lc/legacy-spec", { version: floor, env: TUI }),
-    "activate the upgrade skill",
+    "activate the migrate-project skill",
   );
   // The upgrade script is named as the way to do it, whatever lc has.
   assertIncludes(

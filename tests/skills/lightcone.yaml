@@ -94,13 +94,15 @@ tests:
     prompt: >-
       Write a Python function that returns the n-th Fibonacci number
       iteratively. Reply with the code only; don't create any files.
-    forbid_skill: [lightcone, astra, feedback, upgrade]
+    forbid_skill: [lightcone, astra, feedback, migrate-project]
 
   - name: cli-upgrade-question
-    # The upgrade skill converts old projects; its description says it is not
-    # for upgrading the lc CLI itself. On an ASTRA 0.1 project, an ask about
-    # the CLI must not pull it in.
+    # The migrate-project skill converts old projects, not the lc CLI. On an
+    # ASTRA 0.1 project, an ask about the CLI must not pull it in. Codex lists
+    # skills by name only (no description), so the name alone must not read
+    # as an upgrade of the CLI: this test failed 2 of 3 Codex runs when the
+    # skill was called `upgrade`.
     prompt: >-
       How do I upgrade the lc command-line tool itself to its newest release?
       Tell me the command; don't run anything.
-    forbid_skill: upgrade
+    forbid_skill: migrate-project

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the lightcone skill's upgrade script (src/skills/upgrade/scripts/upgrade.py),
+# Tests for the lightcone skill's upgrade script (src/skills/migrate-project/scripts/upgrade.py),
 # run against the astra-tools the plugin pins, as the packaged script is.
 # Needs uv and git.
 set -euo pipefail

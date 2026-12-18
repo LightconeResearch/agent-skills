@@ -23,7 +23,7 @@ from types import ModuleType
 import pytest
 import yaml
 
-_SCRIPT = Path(__file__).parents[2] / "src/skills/upgrade/scripts/upgrade.py"
+_SCRIPT = Path(__file__).parents[2] / "src/skills/migrate-project/scripts/upgrade.py"
 
 
 def _load() -> ModuleType:
