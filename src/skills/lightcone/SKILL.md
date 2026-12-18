@@ -9,7 +9,7 @@ description: >
   "register a file", "use the catalog at <url>",
   "lc status/materialize/run/fetch/register/publish",
   "lc compute", "launch a cluster", "run on GPUs", "put it on GitHub",
-  "clone the analysis", "upgrade the project", "open the studio", "show
+  "clone the analysis", "open the studio", "show
   me the decisions". Also use it whenever the
   working directory holds an astra.yaml and the user asks to run, re-run,
   fix or interpret an analysis, even if they never say "Lightcone", "ASTRA"
@@ -28,7 +28,7 @@ it — each committed with ASTRA's record of how it was made, under `.astra/`.
 |---|---|
 | A research question, no spec yet | `references/scoping.md` — interview first, write no code |
 | Picking up an existing project | `lc status`, then summarize before asking what is next |
-| A project whose `astra.yaml` has `version:`, not `spec_version:` | `references/upgrading.md` — before anything else |
+| A project whose `astra.yaml` has `version:`, not `spec_version:`, or `.lightcone/upgrade.json` (an upgrade in progress) | the `upgrade` skill — before anything else |
 | Anything that executes — `lc run`, `lc materialize` | [Get a cluster](#get-a-cluster) first |
 | A data file the analysis reads: a URL, a path elsewhere on disk, a file the user hands you | `references/data.md`: whether to `lc register` it or `git add` it under `data/` |
 | Writing or debugging a script | `lc run <cluster> -- <argv>` — the sandbox a recipe gets |

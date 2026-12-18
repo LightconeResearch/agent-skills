@@ -44,6 +44,10 @@
 #                     Grants the session write access, and separates the two
 #                     failure modes: file edited but evidence missing → dispatch
 #                     looks broken; file never edited → inconclusive.
+#   runs_commands     (optional) the session must run shell commands (a skill's
+#                     script, say): grants it permission to (Claude:
+#                     bypassPermissions; Codex: danger-full-access, as for
+#                     edits_file). Prove the run with expect_stub_call.
 #   attempts          (optional, default 1) total session tries before the test
 #                     fails. Both failure modes retry: sessions are stochastic
 #                     (the model can skip the edit, or make it through a tool

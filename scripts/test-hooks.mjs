@@ -241,8 +241,8 @@ try {
   );
   assertIncludes("session/toolchain", context, "Could not run `astra info`");
 
-  // A spec written before ASTRA 0.1 → pointed at the upgrade reference,
-  // whatever astra then says about it.
+  // A spec written before ASTRA 0.1 → said to be unread, whatever astra then
+  // says about it.
   writeFileSync(join(project, "astra.yaml"), LEGACY_SPEC);
   context = parsedContext(
     "session/legacy",
@@ -250,7 +250,8 @@ try {
     "SessionStart",
   );
   assertIncludes("session/legacy", context, "predates ASTRA 0.1");
-  assertIncludes("session/legacy", context, "upgrading-from-0.0.md");
+  // The astra plugin names no upgrade path: that is the lightcone plugin's.
+  assertExcludes("session/legacy", context, "upgrad");
   writeFileSync(join(project, "astra.yaml"), SPEC);
 
   // Outside an ASTRA project → silent.
@@ -290,12 +291,20 @@ try {
 
   // No ...process.env: a real CI= or CLAUDE_CODE_ENTRYPOINT= in the ambient
   // environment would otherwise decide the mode these cases are asserting.
-  function runLc({ version, env = {}, cwd = project, lcScript = scriptWithFloor(floor) } = {}) {
+  function runLc({
+    version,
+    env = {},
+    cwd = project,
+    lcScript = scriptWithFloor(floor),
+  } = {}) {
     if (version === undefined) rmSync(lcPath, { force: true });
     else if (version === "broken") writeFileSync(lcPath, "#!/bin/sh\nexit 127\n", { mode: 0o755 });
     // Single-quoted in sh so a version carrying " or \ reaches the hook
     // intact instead of being eaten by the fake's own quoting.
-    else writeFileSync(lcPath, `#!/bin/sh\nprintf '%s\\n' 'lc, version ${version}'\n`, { mode: 0o755 });
+    else
+      writeFileSync(lcPath, `#!/bin/sh\nprintf '%s\\n' 'lc, version ${version}'\n`, {
+        mode: 0o755,
+      });
     const r = spawnSync("bash", [lcScript], {
       cwd,
       encoding: "utf8",
@@ -396,8 +405,30 @@ try {
   assertIncludes(
     "lc/legacy-spec",
     lcContext("lc/legacy-spec", { version: floor, env: TUI }),
-    "references/upgrading.md",
+    "activate the upgrade skill",
   );
+  // The upgrade script is named as the way to do it, whatever lc has.
+  assertIncludes(
+    "lc/legacy-spec-script",
+    lcContext("lc/legacy-spec-script", { version: floor, env: TUI }),
+    "scripts/upgrade.py begin` converts the project",
+  );
+  // Between `begin` and `finalize` the session resumes the upgrade, whether
+  // the spec is converted yet or not.
+  mkdirSync(join(project, ".lightcone"), { recursive: true });
+  writeFileSync(join(project, ".lightcone", "upgrade.json"), "{}\n");
+  for (const [label, spec] of [
+    ["lc/upgrade-in-progress-legacy", LEGACY_SPEC],
+    ["lc/upgrade-in-progress-converted", SPEC],
+  ]) {
+    writeFileSync(join(project, "astra.yaml"), spec);
+    assertIncludes(
+      label,
+      lcContext(label, { version: floor, env: TUI }),
+      "never run `begin` again",
+    );
+  }
+  rmSync(join(project, ".lightcone"), { recursive: true, force: true });
   writeFileSync(join(project, "astra.yaml"), SPEC);
   assertExcludes(
     "lc/current-spec",
