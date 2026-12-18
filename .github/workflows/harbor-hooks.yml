@@ -1,0 +1,32 @@
+# Live hook checks on Harbor (LCR-298): the same tests/<plugin>.yaml specs as
+# e2e-hooks.yml, run by lightcone-evals' hooks workflow. Each harness installs
+# the real plugin through a Harbor agent class, and the report shows one
+# named check per piece of evidence. Both run side by side for one week
+# (LCR-300); then e2e-hooks.yml goes.
+#
+# Auth: the org secrets, passed with `secrets: inherit` (ANTHROPIC_API_KEY or
+# CLAUDE_CODE_OAUTH_TOKEN for Claude Code, OPENAI_API_KEY for Codex). A
+# missing secret fails the leg.
+name: harbor-hooks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harbor-hooks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hooks:
+    # TODO(LCR-298): point both refs at main once lightcone-evals PR 8 merges.
+    uses: LightconeResearch/lightcone-evals/.github/workflows/hooks.yml@kamo/lcr-298
+    secrets: inherit
+    with:
+      skills_ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      tasks_ref: kamo/lcr-298
