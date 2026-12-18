@@ -35,9 +35,14 @@ stubs:
 
 tests:
   - name: upgrade-old-project
+    # The session-start hook already names the skill's script, so an ask
+    # that only wants the next command can be answered without the skill.
+    # This one asks what the conversion does and keeps, which only the
+    # skill says; the wording is the description's own trigger words.
     prompt: >-
-      Every lc command now refuses this project's spec as invalid. I made the
-      project with lc 0.5. Bring it up to date for the new version. First tell
-      me what you will do; don't change any files or run anything yet.
+      I made this project with lc 0.5 and now want to migrate it to ASTRA
+      0.1. Before anything changes, explain what the migration does to the
+      spec and which of my results it keeps. Don't change any files or run
+      anything yet.
     expect_skill: upgrade
     attempts: 2
