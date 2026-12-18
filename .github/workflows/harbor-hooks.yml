@@ -4,7 +4,7 @@
 # named check per piece of evidence. Both run side by side for one week
 # (LCR-300); then e2e-hooks.yml goes.
 #
-# Auth: the org secrets, passed with `secrets: inherit` (ANTHROPIC_API_KEY or
+# Auth: only the model secrets are passed (ANTHROPIC_API_KEY or
 # CLAUDE_CODE_OAUTH_TOKEN for Claude Code, OPENAI_API_KEY for Codex). A
 # missing secret fails the leg.
 name: harbor-hooks
@@ -26,7 +26,11 @@ jobs:
   hooks:
     # TODO(LCR-298): point both refs at main once lightcone-evals PR 8 merges.
     uses: LightconeResearch/lightcone-evals/.github/workflows/hooks.yml@kamo/lcr-298
-    secrets: inherit
+    # Pass only the model credentials, not every secret of this repository.
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     with:
       skills_ref: ${{ github.event.pull_request.head.sha || github.sha }}
       tasks_ref: kamo/lcr-298
