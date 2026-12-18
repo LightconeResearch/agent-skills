@@ -4,8 +4,8 @@ description: >
   ASTRA (astra.yaml) support: what the format is, and how to drive the
   `astra` CLI. Invoke whenever reading, writing, validating, or restructuring
   an astra.yaml spec, working with universes, declared analyses, evidence or
-  how results stand against their records, upgrading a spec written before
-  ASTRA 0.1, or when the user asks about ASTRA.
+  how results stand against their records, or when the user asks about
+  ASTRA.
 ---
 
 # ASTRA
@@ -31,8 +31,7 @@ against their records. It never runs a recipe.
 
 This skill is written for **ASTRA 0.1** (`spec_version: "0.1.0"`). An
 `astra.yaml` that has `version:` instead, or a `universes/` folder beside it,
-predates 0.1 and is not read at all: convert it first, with
-[references/upgrading-from-0.0.md](references/upgrading-from-0.0.md).
+predates 0.1 and is not read at all.
 
 ## Running `astra`
 

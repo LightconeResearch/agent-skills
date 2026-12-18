@@ -402,9 +402,13 @@ function claudeLeg() {
               // acceptEdits when the test needs a file edit: headless runs
               // can't answer a permission prompt, and the whole point is to
               // let the edit through so the hook can fire.
-              ...(t.edits_file
-                ? ["--max-turns", "6", "--permission-mode", "acceptEdits"]
-                : ["--max-turns", t.allow_shell ? "6" : "2"]),
+              // bypassPermissions when the test needs commands run (a skill's
+              // script): headless print mode can't approve a Bash call either.
+              ...(t.runs_commands
+                ? ["--max-turns", "10", "--permission-mode", "bypassPermissions"]
+                : t.edits_file
+                  ? ["--max-turns", "6", "--permission-mode", "acceptEdits"]
+                  : ["--max-turns", t.allow_shell ? "6" : "2"]),
               // allow_shell: the edit must go through the shell tool, so
               // allow Bash and deny the file-editing tools (acceptEdits would
               // otherwise let the model edit with Edit and pass without Bash).
@@ -460,6 +464,12 @@ function codexLeg() {
             "codex",
             [
               "exec", "--skip-git-repo-check",
+              // Pin a small model, like the Claude leg's haiku: without
+              // --model, Codex runs its newest default (gpt-6.3-astra in
+              // Dec 2026), the most expensive tier, only to trigger hooks.
+              // gpt-6-luna is the smallest current model in Codex's catalog
+              // (`codex debug models`) and is available with an API key.
+              "--model", "gpt-6-luna",
               // Plugin-bundled hooks require an interactive trust review
               // before they run; this flag is the documented escape hatch for
               // automation, and everything here is a throwaway home running
@@ -471,9 +481,12 @@ function codexLeg() {
               // setup: "bwrap: loopback: Failed RTM_NEWADDR"), which fails
               // every apply_patch before the hook can ever fire. The
               // throwaway CI VM / scratch dir is the isolation boundary.
-              // allow_shell needs it too: a shell command runs in the same
-              // sandbox.
-              ...(t.edits_file || t.allow_shell ? ["--sandbox", "danger-full-access"] : []),
+              // The same holds for a test that runs commands (runs_commands,
+              // or allow_shell's shell edit): every one would fail in the
+              // sandbox there, before it does anything.
+              ...(t.edits_file || t.runs_commands || t.allow_shell
+                ? ["--sandbox", "danger-full-access"]
+                : []),
               t.prompt,
             ],
             { cwd: sc.project, env: { ...baseEnv, TMPDIR: sessionTmp, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },

@@ -51,6 +51,10 @@
 #   allow_shell       (optional) let the session run shell commands, for a
 #                     test whose edit must go through the shell tool (Bash)
 #                     rather than a file-editing tool.
+#   runs_commands     (optional) the session must run shell commands (a skill's
+#                     script, say): grants it permission to (Claude:
+#                     bypassPermissions; Codex: danger-full-access, as for
+#                     edits_file). Prove the run with expect_stub_call.
 #   attempts          (optional, default 1) total session tries before the test
 #                     fails. Both failure modes retry: sessions are stochastic
 #                     (the model can skip the edit, or make it through a tool

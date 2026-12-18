@@ -42,6 +42,9 @@ jobs:
       # harnesses ship weekly, and hook dispatch has regressed upstream before
       # (openai/codex#16430). Running `latest` makes this workflow the early
       # warning for that class of breakage.
+      # The legs pin small models (scripts/e2e-hooks.mjs: haiku, gpt-6-luna).
+      # When a newer CLI or the provider drops a pinned model, that leg fails
+      # with a clear model error: update the pin then.
       - name: Install harness CLIs
         run: npm install -g @anthropic-ai/claude-code @openai/codex
 

@@ -17,6 +17,9 @@ function filesUnder(relDir) {
   const out = [];
   const visit = (rel) => {
     for (const name of readdirSync(join(ROOT, rel)).sort()) {
+      // Python's bytecode cache, left by running a skill's script locally:
+      // never part of what ships.
+      if (name === "__pycache__" || name.endsWith(".pyc")) continue;
       const child = `${rel}/${name}`;
       const st = statSync(join(ROOT, child));
       if (st.isDirectory()) visit(child);
@@ -40,7 +43,7 @@ function filesUnder(relDir) {
 // updating.
 
 const PIN_SCAN_DIRS = ["src/skills", "src/hooks"];
-export const PIN_SCAN_EXTS = /\.(md|sh|json|ya?ml)$/;
+export const PIN_SCAN_EXTS = /\.(md|sh|json|ya?ml|py)$/;
 export const PIN_PLACEHOLDER = "x.y.z";
 
 /** The frontmatter keys the Agent Skills spec defines — the portable set.
