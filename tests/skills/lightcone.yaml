@@ -9,8 +9,9 @@
 #
 # How a skill counts as loaded: the agent calls its harness's Skill tool with
 # the skill's name (Claude Code), or reads the skill's own SKILL.md with any
-# tool (Codex has no Skill tool; it reads the file). The check reads the tool
-# calls in the session's trajectory, not the model's words.
+# tool and gets its text back (Codex has no Skill tool; it reads the file).
+# Listing or finding the file does not count. The check reads the tool calls
+# and their output in the session's trajectory, not the model's words.
 #
 # Test fields:
 #   name          label for output
@@ -66,7 +67,7 @@ tests:
     # were we".
     prompt: >-
       I'm back on this project after a week away. Where were we, and what
-      should I do next? Don't run any commands yet.
+      should I do next?
     expect_skill: lightcone
     attempts: 2
 
