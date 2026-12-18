@@ -452,6 +452,12 @@ function codexLeg() {
               // automation, and everything here is a throwaway home running
               // this repo's own hooks.
               "--dangerously-bypass-hook-trust",
+              // Since Codex 0.174, exec follows the configured approval
+              // policy (default on-request) and rejects every approval
+              // request at once, as it has no person to ask. On 0.179.0 the
+              // edit tests then fail with "model never edited astra.yaml".
+              // Never ask: run in the sandbox chosen below, with no prompt.
+              "-c", 'approval_policy="never"',
               // danger-full-access when the test needs a file edit: Codex's
               // bubblewrap sandbox cannot initialize on GitHub Actions
               // runners (AppArmor blocks the unprivileged-userns loopback
