@@ -29,9 +29,9 @@ Two long-lived branches, each an install channel:
 
 Work on a feature branch and open the PR **against `preview`, not `main`**.
 GitHub proposes `main` because it's the default branch, so pass
-`gh pr create --base preview`. Bump the plugin versions in that PR (see
-[Add or change a plugin](#add-or-change-a-plugin)): merging it is what ships
-the change to preview users.
+`gh pr create --base preview`. Do not bump plugin versions in that PR (see
+[Versions](#versions)): after the merge, a workflow bumps them on `preview`,
+and that is what ships the change to preview users.
 
 To release, open a PR from `preview` into `main` and merge it unchanged. Stable
 users then receive the version numbers `preview` already carries, even when
@@ -74,12 +74,9 @@ undo.
 Edit `skills.config.json`:
 
 - `version` — this plugin's own semver, independent of every other plugin.
-  Both harnesses resolve updates per plugin from it: Claude Code skips
-  `claude plugin update` when the resolved version matches its cache, and
-  Codex uses it as the install cache key. **Bump the version of every plugin
-  whose generated `plugins/<name>/` dir changes in a PR** — including plugins
-  that merely bundle a changed dependency (an `astra` change also bumps every
-  plugin bundling it) — and leave the others untouched.
+  **Do not bump it in a PR**: a workflow does it after the merge (see
+  [Versions](#versions)). Set it by hand only for a new plugin or for a
+  deliberate minor or major version.
 - `skills` — directly-owned skills (Claude exposes exactly these).
 - `dependencies` — other plugins this one **bundles**. The generator inlines the full
   transitive closure (own + dependency skills, hooks, agents) as byte-copies (installers
@@ -99,6 +96,44 @@ Edit `skills.config.json`:
   Claude subagent file paths.
 
 Then `npm run build && npm test`.
+
+## Versions
+
+Both harnesses resolve updates per plugin from its `version`: Claude Code
+skips `claude plugin update` when the resolved version matches its cache, and
+Codex uses it as the install cache key. So a plugin must get a new version
+each time its generated `plugins/<name>/` dir changes, including when it only
+bundles a changed dependency (an `astra` change also changes every plugin
+bundling it), and keep its version otherwise.
+
+The `version-bump` workflow (`.github/workflows/version-bump.yml`) does this
+after every push to `preview`:
+
+1. `scripts/bump-versions.mjs` finds, for each plugin, the commit on
+   `preview`'s first-parent history where its current version was set, and
+   bumps the patch version (`0.0.11` → `0.0.12`) if `plugins/<name>/` changed
+   since then. It bumps each plugin once, however many merges came in.
+2. `npm run build` carries the new versions into the generated manifests, and
+   `npm run validate` checks them.
+3. The job pushes one commit, `Bump plugin versions: …`, to `preview`.
+
+So PRs never touch a version, and two PRs never conflict on one. What this
+means for you:
+
+- **Don't bump `version` in a PR.** Leave it as `preview` has it.
+- **For a minor or major version** (say a release that should read `0.1.0`),
+  set it in `skills.config.json` in the PR and run `npm run build`. The
+  workflow keeps a version that changed in the merge, and bumps from it on the
+  next change.
+- **A new plugin** keeps the version it is added with.
+- To bump by hand anyway (for example after the workflow failed), run the
+  workflow from the Actions tab (`workflow_dispatch`), or locally
+  `node scripts/bump-versions.mjs [--dry-run]` on an up-to-date `preview`,
+  then `npm run build`.
+
+The job stops without bumping if `preview`'s generated files differ from
+`npm run build` (fix that drift in a PR first). `npm test` covers the bump
+logic in `scripts/test-bump-versions.mjs`.
 
 ## Tool pins
 
