@@ -1,0 +1,110 @@
+# Bump plugin versions after a merge to preview, so PRs never touch them.
+#
+# scripts/bump-versions.mjs bumps the patch version of each plugin whose
+# generated plugins/<name>/ dir changed since its version was last set, and
+# leaves the others alone. `npm run build` then carries the new versions into
+# the generated manifests, and this job pushes one commit to preview.
+#
+# Why this cannot loop: a push made with the GITHUB_TOKEN starts no new
+# workflow run (GitHub docs, "GITHUB_TOKEN"). And the script decides from
+# history, not from one push: a second run over the bump commit finds nothing
+# to bump.
+#
+# Why runs can queue and still be right: the concurrency group runs one job at
+# a time, and GitHub cancels a pending run when a newer one queues. The newer
+# run checks out the tip of preview and the script covers every merge since
+# each version was set, so a canceled run loses nothing.
+#
+# Needs: the GITHUB_TOKEN may push to preview (contents: write below). preview
+# has no branch protection or ruleset today. If one is added later, it must let
+# this workflow push, or this job fails at `git push`.
+name: version-bump
+
+on:
+  push:
+    branches: [preview]
+    paths: ["plugins/**"]
+  # A manual run (Actions tab or API) works only once this file is on the
+  # default branch, main (GitHub docs, "workflow_dispatch"). Select preview.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: version-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    # Only on preview in this repo: forks and runs dispatched from another
+    # branch must not push.
+    if: github.repository == 'LightconeResearch/agent-skills' && github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Full history: the script walks preview's first-parent chain back to
+      # where each version was set.
+      - uses: actions/checkout@v4
+        with:
+          ref: preview
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bump changed plugins, rebuild, push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # A merge can land on preview while this job runs; then the push is
+          # rejected, and the job starts over from the new tip.
+          for attempt in 1 2 3; do
+            git fetch origin preview
+            git reset --hard origin/preview
+            base="$(git rev-parse HEAD)"
+
+            # The bump commit must hold only the bump. If the committed
+            # generated files already differ from the build, stop: that drift
+            # needs its own fix, not a ride in a bot commit.
+            npm run build
+            if [ -n "$(git status --porcelain)" ]; then
+              echo "::error::preview's generated files do not match \`npm run build\`. Fix that drift in a PR; no version was bumped."
+              git status --porcelain
+              exit 1
+            fi
+
+            bumps="$(node scripts/bump-versions.mjs)"
+            if [ -z "$bumps" ]; then
+              echo "No plugin changed since its version was set. Nothing to bump."
+              exit 0
+            fi
+
+            npm run build
+            npm run validate
+
+            summary="$(echo "$bumps" | awk '{ printf "%s%s %s", (NR > 1 ? ", " : ""), $1, $3 }')"
+            details="$(echo "$bumps" | awk '{ printf "- %s: %s -> %s\n", $1, $2, $3 }')"
+            git add -A
+            git commit -q -m "Bump plugin versions: $summary" -m "$details" \
+              -m "Made by the version-bump workflow: each plugin whose generated plugins/<name>/ dir changed since its version was set."
+            if git push origin HEAD:preview; then
+              {
+                echo "### Bumped plugin versions"
+                echo "$details"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # Retry only a race. If preview did not move, the push was refused
+            # for another reason (token permission, a branch rule): stop.
+            git fetch origin preview
+            if [ "$(git rev-parse origin/preview)" = "$base" ]; then
+              echo "::error::Push to preview refused and preview did not move. Check that the GITHUB_TOKEN may push to preview (Settings > Actions > General > Workflow permissions, and any rule on preview)."
+              exit 1
+            fi
+            echo "::warning::Push rejected (attempt $attempt); preview moved. Starting over from the new tip."
+          done
+          echo "::error::Could not push the version bump after 3 attempts."
+          exit 1
