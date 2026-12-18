@@ -286,8 +286,11 @@ Then, telling the user as you go:
   rebuilt.
 - **Sharing**: the RO-Crate view is gone; a project is shared with
   `lc publish` (the lightcone skill, on publishing), whose choices are the user's.
-  Check `lc status --files` for inputs with no read route, and offer to
-  register the original URL of each (the lightcone skill, on data).
+  It sends the files under `data/` that were added to git to the
+  project's store with the results, for anyone who can read the project:
+  say so before the user publishes. Where it warns that a registered input
+  comes from a folder no SSH address reaches, offer to register it again
+  with `--ssh` (the lightcone skill, on data).
 
 **Tell the user** the outcome in a few lines: the two commits, what was
 kept, what was rebuilt and what it cost, anything left for them.
