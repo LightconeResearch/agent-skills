@@ -47,7 +47,7 @@ cat >/dev/null # consume the payload; everything needed comes from the cwd
 # engine gets checked.
 if [ -f astra.yaml ]; then
     where="Lightcone project — the execution layer for ./astra.yaml"
-    closing="Activate the lightcone skill to work on this project."
+    closing="Activate the lightcone skill to work on this project: it covers resuming, running, debugging and publishing it. The astra skill covers only reading or changing astra.yaml itself."
     in_project=1
     # A spec from before ASTRA 0.1 names its version `version:` where 0.1
     # writes `spec_version:`, and the lc this plugin pins reads only 0.1: the
