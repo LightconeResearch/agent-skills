@@ -51,6 +51,7 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -87,7 +88,8 @@ _THEME = (
 #: and what the old engine wrote, which the upgrade itself rewrites; prose and
 #: the report; and the environment, which a record names and lc compares on
 #: its own, as `behind`. Every other file of the tree may be code a recipe
-#: runs.
+#: runs. A sub-analysis's own spec and universes are not code either: see
+#: `_sub_spec`.
 _NOT_CODE = re.compile(
     r"^(astra\.yaml|universes/.*|results/.*|\.astra/.*|\.datalad/.*|\.gitattributes|"
     r"\.gitignore|ro-crate-metadata\.json|myst\.yml|uv\.lock|pyproject\.toml|"
@@ -657,6 +659,41 @@ def _keyed(value: Any, where: str) -> dict[str, Any]:
     return keyed
 
 
+def _sub_analyses(root: Path, commit: str) -> dict[str, str]:
+    """Each analysis the spec at *commit* declares by `path`, and each those
+    declare, by address (`stage`, `stage.inner`): its folder from the project
+    root. A declaration with no `path`, or one that leaves the project, names
+    no folder here."""
+    found: dict[str, str] = {}
+    pending = [("", "")]
+    while pending:
+        address, folder = pending.pop(0)
+        shown = _run(["git", "show", f"{commit}:{PurePosixPath(folder, _SPEC)}"], cwd=root)
+        try:
+            spec = yaml.safe_load(shown.stdout) if shown.returncode == 0 else None
+            declared = _keyed(spec.get("analyses"), "analyses") if isinstance(spec, dict) else {}
+        except (yaml.YAMLError, UpgradeError, TypeError):
+            continue
+        for id_, entry in declared.items():
+            path = entry.get("path") if isinstance(entry, dict) else None
+            if not isinstance(path, str) or "://" in path or path.startswith(("/", "~")):
+                continue
+            place = posixpath.normpath(posixpath.join(folder, path))
+            if place in (".", "..") or place.startswith("../") or place in found.values():
+                continue
+            here = f"{address}.{id_}" if address else str(id_)
+            found[here] = place
+            pending.append((here, place))
+    return found
+
+
+def _sub_spec(name: str, folders: Iterable[str]) -> bool:
+    """Whether *name* is the spec, or an old universe, of a sub-analysis in one
+    of *folders*: what the upgrade has the agent convert by hand, as it
+    converts the top's."""
+    return any(name == f"{f}/{_SPEC}" or name.startswith(f"{f}/universes/") for f in folders)
+
+
 def _inside(source: Any) -> bool:
     """Whether an old input's ``source`` is a relative path that stays in the project."""
     if not isinstance(source, str) or "://" in source or source.startswith(("/", "~")):
@@ -856,6 +893,10 @@ def finalize(
         raise UpgradeError("HEAD moved while the analysis was read: run it again")
 
     manifests, legacy = _manifests(root, base)
+    # The old spec's sub-analyses, and any the conversion moved to a folder.
+    folders = tuple(
+        sorted({*_sub_analyses(root, base).values(), *_sub_analyses(root, head).values()})
+    )
     report = FinalizeReport()
     adopted: dict[str, _Adoption] = {}
     wanted = set(rebuild)
@@ -869,7 +910,7 @@ def finalize(
         if result.commit is not None:
             continue
         found = _adopt(
-            root, head, result, outputs, paths, selections, manifests, adopted, changed
+            root, head, result, outputs, paths, selections, manifests, adopted, changed, folders
         )
         if found is None:
             report.unmade.append(result.id)
@@ -933,6 +974,7 @@ def _adopt(
     manifests: Mapping[str, dict[str, Any]],
     adopted: Mapping[str, _Adoption],
     changed: dict[str, list[str] | None],
+    folders: Iterable[str],
 ) -> _Adoption | list[str] | None:
     """`result` adopted from its manifest; why it cannot be, as a list; None
     where the old engine never made it."""
@@ -1018,7 +1060,9 @@ def _adopt(
             names = _git(
                 root, "diff", "--name-only", "--no-renames", "-z", made_at, head
             ).split("\0")
-            changed[made_at] = [n for n in names if n and not _NOT_CODE.match(n)]
+            changed[made_at] = [
+                n for n in names if n and not _NOT_CODE.match(n) and not _sub_spec(n, folders)
+            ]
     since = changed[made_at]
     # A declared input is exempt only where this result read it and its bytes
     # are the manifest's: another output's input may be code this one runs.

@@ -166,24 +166,80 @@ def analysis(tmp_path: Path) -> Callable[..., Path]:
 @pytest.fixture
 def old(analysis: Callable[..., Path]) -> Path:
     """A committed lc 0.5 project with both results made, each with its manifest."""
+    return _made(analysis(_OLD_SPEC, _OLD_FILES))
+
+
+#: An lc 0.5 sub-analysis in its own folder, and the spec an agent converts it
+#: to by hand; `begin` converts only the top astra.yaml.
+_OLD_STAGE = """
+version: "0.0.14"
+name: Stage
+inputs:
+  - id: raw
+    type: data
+    source: raw.txt
+outputs:
+  - id: trimmed
+    type: data
+    format: txt
+    inputs: [raw]
+    recipe:
+      command: head -1 {inputs.raw} > {output}
+"""
+
+_STAGE = """
+spec_version: "0.1.0"
+label: Stage
+inputs:
+  raw: {path: raw.txt}
+outputs:
+  trimmed:
+    type: data
+    format: txt
+    inputs: [raw]
+    recipe:
+      command: head -1 {inputs.raw} > {output}
+"""
+
+
+@pytest.fixture
+def staged(analysis: Callable[..., Path]) -> Path:
+    """`old`, with a sub-analysis in stage/ that has its own result, made with
+    the top's as lc 0.5 laid it out: under results/<universe>/stage/."""
     root = analysis(
-        _OLD_SPEC,
+        _OLD_SPEC + "\nanalyses:\n  stage:\n    path: ./stage\n",
         {
-            "data/catalog.txt": "1\n2\n",
-            "universes/baseline.yaml": _UNIVERSE,
-            "src/helper.py": "VALUE = 1\n",
-            ".gitattributes": _MANIFEST_LINE,
-            "myst.yml": "version: 1\nproject:\n  plugins:\n"
-            "    - https://github.com/LightconeResearch/MySTRA/releases/latest/download/mystra.mjs\n"
-            "site:\n  template: https://github.com/LightconeResearch/astra-article-theme.git\n",
+            **_OLD_FILES,
+            "stage/astra.yaml": _OLD_STAGE,
+            "stage/raw.txt": "a\nb\n",
+            "stage/universes/baseline.yaml": "id: baseline\n",
         },
     )
+    return _made(root, {"stage.trimmed": ("a\n", "head -1 stage/raw.txt > results/baseline/stage/trimmed.txt", {})})
+
+
+_OLD_FILES = {
+    "data/catalog.txt": "1\n2\n",
+    "universes/baseline.yaml": _UNIVERSE,
+    "src/helper.py": "VALUE = 1\n",
+    ".gitattributes": _MANIFEST_LINE,
+    "myst.yml": "version: 1\nproject:\n  plugins:\n"
+    "    - https://github.com/LightconeResearch/MySTRA/releases/latest/download/mystra.mjs\n"
+    "site:\n  template: https://github.com/LightconeResearch/astra-article-theme.git\n",
+}
+
+
+def _made(root: Path, more: dict[str, tuple[str, str, dict[str, str]]] | None = None) -> Path:
+    """*root* with each result of `_MADE`, and of *more*, made and committed with
+    its manifest, as lc 0.5 laid them out: a sub-analysis's (`stage.trimmed`)
+    in a folder of its own under the universe's."""
     made_at = _git(root, "rev-parse", "HEAD").strip()
-    for output, (text, recipe, decisions) in _MADE.items():
-        folder = root / "results" / "baseline"
+    for output, (text, recipe, decisions) in {**_MADE, **(more or {})}.items():
+        folder = root / "results" / "baseline" / Path(*output.split(".")[:-1])
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{output}.txt").write_text(text)
-        (folder / f".{output}.manifest.json").write_text(
+        name = output.split(".")[-1]
+        (folder / f"{name}.txt").write_text(text)
+        (folder / f".{name}.manifest.json").write_text(
             json.dumps(
                 {
                     "schema_version": 1,
@@ -435,3 +491,59 @@ def test_the_command_line_runs_both_steps(old: Path, monkeypatch: pytest.MonkeyP
     assert upgrade.main(["finalize"]) == 1
     assert upgrade.main(["finalize", "--rebuild-unadopted"]) == 0
     assert upgrade.main(["abort"]) == 2
+
+
+def test_a_sub_analysis_converted_by_hand_is_not_code(staged: Path) -> None:
+    upgrade.begin(staged)
+    # As the agent converts it: its spec, and no universes of its own.
+    (staged / "stage" / "astra.yaml").write_text(_STAGE)
+    _git(staged, "rm", "-r", "-q", "stage/universes")
+    _commit_conversion(staged)
+
+    report = upgrade.finalize(staged, rebuild=["stage.trimmed"])
+
+    assert report.refused == {}
+    assert set(report.adopted) == {"fit#baseline", "count"}
+
+
+def test_a_sub_analysis_keeps_its_other_files_as_code(staged: Path) -> None:
+    upgrade.begin(staged)
+    (staged / "stage" / "astra.yaml").write_text(_STAGE)
+    _git(staged, "rm", "-r", "-q", "stage/universes")
+    (staged / "stage" / "raw.txt").write_text("c\n")
+    _commit_conversion(staged)
+
+    report = upgrade.finalize(staged, rebuild=["stage.trimmed"])
+
+    assert any("stage/raw.txt" in why for why in report.refused["fit#baseline"])
+
+
+def test_sub_analyses_are_found_by_path_at_any_depth(analysis: Callable[..., Path]) -> None:
+    root = analysis(
+        _OLD_SPEC
+        + "\nanalyses:\n  stage:\n    path: ./stage\n"
+        + "  inline:\n    outputs: []\n  away:\n    path: ../elsewhere\n",
+        {
+            "stage/astra.yaml": _OLD_STAGE + "\nanalyses:\n  inner:\n    path: inner\n",
+            "stage/inner/astra.yaml": _OLD_STAGE,
+        },
+    )
+    head = _git(root, "rev-parse", "HEAD").strip()
+
+    assert upgrade._sub_analyses(root, head) == {"stage": "stage", "stage.inner": "stage/inner"}
+def test_an_inline_analysis_moved_to_a_folder_is_not_code(analysis: Callable[..., Path]) -> None:
+    root = _made(analysis(_OLD_SPEC + "\nanalyses:\n  side:\n    outputs: []\n", _OLD_FILES))
+    upgrade.begin(root)
+    # As begin's item says: a folder with its own astra.yaml, declared by path.
+    spec = yaml.safe_load((root / "astra.yaml").read_text())
+    spec["analyses"] = {"side": {"path": "side"}}
+    (root / "astra.yaml").write_text(yaml.safe_dump(spec))
+    (root / "side").mkdir()
+    (root / "side" / "astra.yaml").write_text('spec_version: "0.1.0"\n')
+    _git(root, "add", "side/astra.yaml")
+    _commit_conversion(root)
+
+    report = upgrade.finalize(root)
+
+    assert report.refused == {}
+    assert set(report.adopted) == {"fit#baseline", "count"}
