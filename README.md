@@ -10,7 +10,7 @@
 
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-✓-d97757?style=flat-square&logo=anthropic&logoColor=white)](https://claude.com/claude-code)
 [![Codex](https://img.shields.io/badge/Codex-✓-000000?style=flat-square&logo=openai&logoColor=white)](https://github.com/openai/codex)
-[![Skills](https://img.shields.io/badge/skills-3-7c3aed?style=flat-square)](#-skills)
+[![Skills](https://img.shields.io/badge/skills-4-7c3aed?style=flat-square)](#-skills)
 [![Plugins](https://img.shields.io/badge/plugins-2-7c3aed?style=flat-square)](#-plugins)
 
 </div>
@@ -179,8 +179,8 @@ those checks itself.
 # Choose skills and agents interactively; installs into the current project
 npx skills add LightconeResearch/agent-skills
 
-# Or in one go: all three skills, for all your projects (-g), into chosen agents
-npx skills add LightconeResearch/agent-skills --skill astra --skill lightcone --skill feedback -g -a opencode -a gemini-cli -y
+# Or in one go: all four skills, for all your projects (-g), into chosen agents
+npx skills add LightconeResearch/agent-skills --skill astra --skill lightcone --skill feedback --skill migrate-project -g -a opencode -a gemini-cli -y
 
 # Later, pick up new versions
 npx skills update
