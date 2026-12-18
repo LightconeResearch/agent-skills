@@ -119,14 +119,51 @@ const jsonlUnder = (dir) =>
 const { CI: _ci, ...PARENT_ENV } = process.env;
 
 function run(bin, argv, { cwd, env = {}, timeout = 120_000, input } = {}) {
+  const t0 = Date.now();
   const r = spawnSync(bin, argv, {
     cwd,
     encoding: "utf8",
     env: { ...PARENT_ENV, ...env },
     input,
     timeout,
+    maxBuffer: 256 * 1024 * 1024,
   });
-  return { out: (r.stdout || "") + (r.stderr || ""), status: r.status };
+  return {
+    out: (r.stdout || "") + (r.stderr || ""),
+    stdout: r.stdout || "",
+    stderr: r.stderr || "",
+    status: r.status,
+    // DIAG: Codex traps SIGTERM and exits 1, so a timeout shows only here.
+    error: r.error?.code,
+    secs: (Date.now() - t0) / 1000,
+  };
+}
+
+// ---- DIAG (draft PR only, not for merge) ----------------------------------
+// E2E_ONLY       run only this test label, e.g. codex/astra/validate-on-save
+// E2E_ATTEMPTS   override a test's attempts
+// E2E_CODEX_MODEL  "default" = no --model; unset = the pinned model
+// E2E_CODEX_EFFORT  passed as -c model_reasoning_effort="<value>"
+const ONLY = process.env.E2E_ONLY || "";
+const redact = (s) => s
+  .replace(/sk-[A-Za-z0-9_-]{8,}/g, "sk-***")
+  // Keep time, level and message; drop the long tracing span prefix.
+  .replace(/^(\S+\s+[A-Z]+)\s.*\}:\s/, "$1 ");
+function diagReport(label, r) {
+  const events = r.stdout.split("\n").filter(Boolean).map((l) => {
+    try { return JSON.parse(l); } catch { return { type: "non-json", text: l.slice(0, 200) }; }
+  });
+  const last = events.at(-1);
+  const errs = events.filter((e) => e.type === "error" || e.type === "turn.failed" || e.item?.type === "error");
+  const logLines = r.stderr.split("\n");
+  const warn = logLines.filter((l) => /\b(WARN|ERROR)\b|retry|Reconnecting|idle|timeout|status=\d{3}|429|5\d\d /i.test(l));
+  console.log(`  DIAG ${label}: secs=${r.secs.toFixed(1)} timeout=${r.error === "ETIMEDOUT"} exit=${r.status} events=${events.length}`);
+  console.log(`  DIAG last event: ${redact(JSON.stringify(last ?? null)).slice(0, 600)}`);
+  for (const e of errs.slice(-10)) console.log(`  DIAG error event: ${redact(JSON.stringify(e)).slice(0, 600)}`);
+  console.log(`  DIAG log WARN/ERROR/retry lines (${warn.length}, last 40):`);
+  for (const l of warn.slice(-40)) console.log(`    ${redact(l).slice(0, 400)}`);
+  console.log(`  DIAG log last 25 lines:`);
+  for (const l of logLines.filter(Boolean).slice(-25)) console.log(`    ${redact(l).slice(0, 400)}`);
 }
 
 // ---- yaml-lite -----------------------------------------------------------
@@ -310,7 +347,8 @@ function runSpecTests(harness, spec, sc, session) {
   }
   for (const t of spec.tests) {
     const label = `${harness}/${spec.plugin}/${t.name}`;
-    const attempts = t.attempts || 1;
+    if (ONLY && label !== ONLY) continue;
+    const attempts = Number(process.env.E2E_ATTEMPTS) || t.attempts || 1;
     const editPath = t.edits_file ? join(sc.project, t.edits_file) : null;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       // Reset fixtures so attempts are independent: a prior attempt's edit
@@ -416,6 +454,7 @@ function codexLeg() {
   // Fresh CODEX_HOME per spec, for the same evidence-attribution reason as
   // the Claude leg (see comment there).
   for (const spec of specs) {
+    if (ONLY && !ONLY.startsWith(`codex/${spec.plugin}/`)) continue;
     const home = mkdtempSync(join(tmpdir(), "e2e-cx-home-"));
     const baseEnv = { CODEX_HOME: join(home, "codex"), CODEX_API_KEY: key, OPENAI_API_KEY: key };
     mkdirSync(baseEnv.CODEX_HOME, { recursive: true });
@@ -440,13 +479,16 @@ function codexLeg() {
           const r = run(
             "codex",
             [
-              "exec", "--skip-git-repo-check",
+              "exec", "--json", "--skip-git-repo-check",
               // Pin a small model, like the Claude leg's haiku: without
               // --model, Codex runs its newest default (gpt-6.3-astra in
               // Dec 2026), the most expensive tier, only to trigger hooks.
               // gpt-6-luna is the smallest current model in Codex's catalog
               // (`codex debug models`) and is available with an API key.
-              "--model", "gpt-6-luna",
+              ...(process.env.E2E_CODEX_MODEL === "default" ? []
+                : ["--model", process.env.E2E_CODEX_MODEL || "gpt-6-luna"]),
+              ...(process.env.E2E_CODEX_EFFORT
+                ? ["-c", `model_reasoning_effort="${process.env.E2E_CODEX_EFFORT}"`] : []),
               // Plugin-bundled hooks require an interactive trust review
               // before they run; this flag is the documented escape hatch for
               // automation, and everything here is a throwaway home running
@@ -461,8 +503,10 @@ function codexLeg() {
               ...(t.edits_file ? ["--sandbox", "danger-full-access"] : []),
               t.prompt,
             ],
-            { cwd: sc.project, env: { ...baseEnv, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },
+            { cwd: sc.project, env: { ...baseEnv, PATH: `${sc.bin}:${process.env.PATH}`,
+                RUST_LOG: "codex_core=debug,codex_api=debug,codex_client=debug" }, timeout: 300_000 },
           );
+          diagReport(`codex/${spec.plugin}/${t.name}`, r);
           const trace = rollouts()
             .filter((f) => !preFiles.has(f))
             .map((f) => readFileSync(f, "utf8"))
