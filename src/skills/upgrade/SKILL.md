@@ -96,7 +96,8 @@ after every way to keep the result has failed. Everything below serves that.
 - `lc --version` must be the release the lightcone skill pins, or newer
   (the lightcone skill, *Before you drive `lc`*): the script runs `lc init`, and what it writes
   is for that `lc` to read. It also needs `uv`, which installed `lc`. Never
-  convert the project by hand instead.
+  convert the project by hand instead: run the script, then finish what it
+  lists, sub-analyses included (step 2).
 - In a sandbox, the script needs more than reading the project: network
   the first time (uv fetches the astra-tools it pins) and writes to uv's
   cache, and `finalize` commits, so it writes `.git`. Codex's default
@@ -107,14 +108,21 @@ after every way to keep the result has failed. Everything below serves that.
   user to commit or stash.
 - Note what exists, so you can say afterwards what came back:
   `ls results/*/`, and the outputs and universes the old spec declares.
+- **Sub-analyses.** Where the old spec declares `analyses:`, their results
+  sit in folders of their own under `results/<universe>/`. The script
+  converts only the top `astra.yaml`, and `finalize` keeps only the top
+  analysis's results: a sub-analysis's spec is converted by hand, and its
+  results are made again.
 - Clusters launched by an older `lc` are not reused: `lc compute status`,
   `down` the ones you launched, and ask about the rest.
 
 **Tell the user**, and wait for a yes: that the project predates ASTRA 0.1
 and no verb works on it until it is upgraded; that the upgrade script will
-rewrite `astra.yaml` and the project files, move `universes/` into the
-spec, and keep each result it can verify, so nothing is computed again for
-those; that it commits twice, your commit of the converted analysis and its
+rewrite the top `astra.yaml` and the project files, move `universes/` into
+the spec, and keep each result it can verify, so nothing is computed again
+for those; where there are sub-analyses, that each one's spec is converted
+by hand and that none of their results can be kept, with what remaking them
+would cost; that it commits twice, your commit of the converted analysis and its
 own of the records; and that the old state stays in git history. Offer to
 work on a branch (`git switch -c astra-0.1`).
 
@@ -139,11 +147,16 @@ from) before changing anything, then:
 - runs `lc init`, then ASTRA's validator.
 
 It commits nothing and leaves `results/` alone. On a project that is
-already ASTRA 0.1 it says so and changes nothing.
+already ASTRA 0.1 it says so and changes nothing. It converts only the top
+`astra.yaml`: it lists each sub-analysis's spec still to convert, and, first
+of all, how many results belong to sub-analyses, which `finalize` cannot
+keep.
 
 **Tell the user** what it did (its *Done* list, in a sentence or two) and
 what it left (its *Left for you* list, each item with where it is), and
-which of those you will do yourself and which need them.
+which of those you will do yourself and which need them. When the list opens
+with `results`, start there: whether to go on, with those results made
+again, is the user's call, before any work on the rest.
 
 ## 2. What `begin` left
 
@@ -157,7 +170,8 @@ written, so the validator points at it too. Each item, and what it takes:
 | an output with no `type`, `format` or `recipe.command` | all three. An output nothing makes is not an output | The user's: write the recipe, or drop the output |
 | `when:` on an output or a decision | an entry of `switches:` with the gating decision and the cases (`uvx astra-tools@x.y.z spec switch`) | The user's: it is a modelling choice |
 | `from:` on an output or a decision | read the other analysis's output, or name its decision, by address | Yours where the target is plain, else the user's |
-| inline `analyses:` | each a folder with its own `astra.yaml`, declared as `analyses: {<id>: {path: <folder>}}`; a part with no decisions of its own folds into the parent instead | The user's |
+| inline `analyses:`, or one declared outside the project | each a folder with its own `astra.yaml`, declared as `analyses: {<id>: {path: <folder>}}`, or another repository's by `url` and `commit`; a part with no decisions of its own folds into the parent instead | The user's |
+| a sub-analysis's own `astra.yaml`, written before ASTRA 0.1 (one item each, nested ones included) | converted as `begin` converted the top (step 1), then the rows here for what is left in it; no universes of its own: the top's set its decisions by address (`stage.method: x`) | Yours where it maps as the top's did, once the user has agreed to go on; the rest as the rows here say |
 | `narrative:` | prose in the report (`index.md`), the field removed | Yours: move it as written |
 | `excluded: true` with no reason | `excluded: <the reason>` | The user's: only they know why |
 | `notes:` beside a `description:` | one `description` | Yours: join them, changing no words |
@@ -224,14 +238,19 @@ at the commit the upgrade began from, and adopts the result only where:
 - each input's bytes, and each adopted result it reads, are those the
   manifest read;
 - the result's file holds the bytes the manifest made;
-- no tracked file changed since the manifest's commit, apart from the spec,
-  prose, `myst.yml`, the environment files and this result's own verified
-  inputs: anything else may be code its recipe runs.
+- no tracked file changed since the manifest's commit, apart from the spec
+  (each sub-analysis's too, and its old `universes/`), prose, `myst.yml`,
+  the environment files and this result's own verified inputs: anything
+  else may be code its recipe runs.
+
+A sub-analysis's result is never adopted: `finalize` refuses it for that
+alone.
 
 It runs no recipe. When every result is adopted (or named to rebuild, in
 step 5), it moves an output now built once to its one place, writes each
-record, removes the manifests and whatever was not adopted, and commits that
-as one commit, with an `Adopted:` line naming each result's original commit.
+record, removes the manifests and whatever was not adopted (a sub-analysis's
+old files stay where they are, under `results/<universe>/<id>/`), and
+commits that as one commit, with an `Adopted:` line naming each result's original commit.
 A result whose environment has moved since comes out `behind`, as any
 would. Results nothing made before the upgrade are listed as *unmade*.
 
@@ -242,6 +261,12 @@ which will be rebuilt, which were never made, and the commit.
 
 Nothing was written: it names each result and every reason. Sort them:
 
+- **It belongs to a sub-analysis.** That is the only reason given, and the
+  user heard at step 1 that these are made again. The list can be longer
+  than `begin`'s count: it also names those never made. Remind them how many
+  and what they cost, and with their yes name each with `--rebuild`, or,
+  when these are the only refusals left, pass `--rebuild-unadopted`, which
+  then names exactly them. Otherwise stop.
 - **The conversion caused it.** A command you reworded, an input you
   reordered or renamed, a code file you touched. Put it back exactly as it
   was, commit, and run `finalize` again. Tell the user what you corrected.
@@ -260,8 +285,8 @@ Nothing was written: it names each result and every reason. Sort them:
   - wait: stop here; the upgrade stays in progress, and nothing is lost.
 
   Pass `--rebuild` only for the results the user named, never
-  `--rebuild-unadopted` as a shortcut to finish: each result it drops is
-  compute the user paid for.
+  `--rebuild-unadopted` as a shortcut to finish while other refusals are
+  left: each result it drops is compute the user paid for.
 
 ## 6. Check, and finish
 
@@ -304,7 +329,7 @@ an upgrade is in progress and where it stands, then:
 - spec still `version:`, or uncommitted changes: `begin` converted the
   project, or failed part-way. Run `lc init` if `begin` failed in it, then
   carry on from [step 2](#2-what-begin-left);
-- spec at 0.1 and committed: carry on from [step 4](#4-lc-upgrade-finalize).
+- spec at 0.1 and committed: carry on from [step 4](#4-upgradepy-finalize).
 
 ## Stop an upgrade
 

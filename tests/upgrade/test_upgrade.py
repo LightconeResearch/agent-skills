@@ -202,6 +202,10 @@ outputs:
 """
 
 
+#: The sub-analysis's result as lc 0.5 made it, and the command it ran.
+_TRIMMED = ("a\n", "head -1 stage/raw.txt > results/baseline/stage/trimmed.txt", {})
+
+
 @pytest.fixture
 def staged(analysis: Callable[..., Path]) -> Path:
     """`old`, with a sub-analysis in stage/ that has its own result, made with
@@ -215,7 +219,7 @@ def staged(analysis: Callable[..., Path]) -> Path:
             "stage/universes/baseline.yaml": "id: baseline\n",
         },
     )
-    return _made(root, {"stage.trimmed": ("a\n", "head -1 stage/raw.txt > results/baseline/stage/trimmed.txt", {})})
+    return _made(root, {"stage.trimmed": _TRIMMED})
 
 
 _OLD_FILES = {
@@ -531,6 +535,39 @@ def test_sub_analyses_are_found_by_path_at_any_depth(analysis: Callable[..., Pat
     head = _git(root, "rev-parse", "HEAD").strip()
 
     assert upgrade._sub_analyses(root, head) == {"stage": "stage", "stage.inner": "stage/inner"}
+
+
+def test_begin_lists_each_sub_analysis_left_to_convert(staged: Path) -> None:
+    report = upgrade.begin(staged)
+
+    left = {item.where: item.what for item in report.remaining}
+    assert "stage/astra.yaml" in left
+    assert "before ASTRA 0.1" in left["stage/astra.yaml"]
+    # Its folder is already ASTRA 0.1's layout: nothing to move.
+    assert "analyses" not in left
+
+
+def test_begin_says_first_which_results_cannot_be_kept(staged: Path) -> None:
+    report = upgrade.begin(staged)
+
+    first = report.remaining[0]
+    assert first.where == "results"
+    assert "1 of the 3 results" in first.what
+    assert "stage: 1" in first.what
+
+
+def test_begin_still_lists_an_analysis_written_inline(analysis: Callable[..., Path]) -> None:
+    root = analysis(
+        _OLD_SPEC + "\nanalyses:\n  inline:\n    outputs: []\n",
+        {"universes/baseline.yaml": _UNIVERSE},
+    )
+
+    report = upgrade.begin(root)
+
+    assert any(item.where == "analyses" for item in report.remaining)
+    assert not any(item.where == "results" for item in report.remaining)
+
+
 def test_an_inline_analysis_moved_to_a_folder_is_not_code(analysis: Callable[..., Path]) -> None:
     root = _made(analysis(_OLD_SPEC + "\nanalyses:\n  side:\n    outputs: []\n", _OLD_FILES))
     upgrade.begin(root)
@@ -547,3 +584,70 @@ def test_an_inline_analysis_moved_to_a_folder_is_not_code(analysis: Callable[...
 
     assert report.refused == {}
     assert set(report.adopted) == {"fit#baseline", "count"}
+
+
+def test_begin_lists_a_sub_analysis_whose_spec_names_no_version(
+    analysis: Callable[..., Path],
+) -> None:
+    root = analysis(
+        _OLD_SPEC + "\nanalyses:\n  stage:\n    path: stage\n",
+        {"stage/astra.yaml": _OLD_STAGE.replace('version: "0.0.14"\n', "")},
+    )
+
+    report = upgrade.begin(root)
+
+    assert any(item.where == "stage/astra.yaml" for item in report.remaining)
+
+
+def test_begin_lists_an_analysis_declared_outside_the_project(
+    analysis: Callable[..., Path],
+) -> None:
+    root = analysis(_OLD_SPEC + "\nanalyses:\n  away:\n    path: ../elsewhere\n")
+
+    report = upgrade.begin(root)
+
+    assert any(item.where == "analyses" and "`away`" in item.what for item in report.remaining)
+
+
+def test_begin_leaves_analyses_of_no_shape_to_the_validator(
+    analysis: Callable[..., Path],
+) -> None:
+    root = analysis(_OLD_SPEC + "\nanalyses: true\n")
+
+    report = upgrade.begin(root)
+
+    assert report.diagnostics
+
+
+def test_begin_counts_a_nested_sub_analysis_with_its_parent(
+    analysis: Callable[..., Path],
+) -> None:
+    root = _made(
+        analysis(_OLD_SPEC, _OLD_FILES),
+        {
+            "stage.trimmed": _TRIMMED,
+            "stage.inner.deep": ("b\n", "echo b > results/baseline/stage/inner/deep.txt", {}),
+        },
+    )
+
+    report = upgrade.begin(root)
+
+    assert "2 of the 4 results" in report.remaining[0].what
+    assert "stage: 2" in report.remaining[0].what
+
+
+def test_finalize_leaves_a_sub_analysis_s_old_files(staged: Path) -> None:
+    from astra import api
+
+    upgrade.begin(staged)
+    (staged / "stage" / "astra.yaml").write_text(_STAGE)
+    _git(staged, "rm", "-r", "-q", "stage/universes")
+    _commit_conversion(staged)
+
+    upgrade.finalize(staged, rebuild=["stage.trimmed"])
+
+    assert _git(staged, "ls-files", "results/baseline/stage").split() == [
+        "results/baseline/stage/.trimmed.manifest.json",
+        "results/baseline/stage/trimmed.txt",
+    ]
+    assert api.status(staged).statuses["stage.trimmed"].state == "missing"

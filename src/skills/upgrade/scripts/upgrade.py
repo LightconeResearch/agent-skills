@@ -388,6 +388,19 @@ def begin(root: Path) -> BeginReport:
             )
         )
 
+    report.remaining[:0] = _not_kept(root, base)
+    for address, folder in _sub_analyses(root, base).items():
+        if not _written_for_0_1(root / folder / _SPEC):
+            report.remaining.append(
+                Remaining(
+                    f"{folder}/{_SPEC}",
+                    f"sub-analysis `{address}`, still written before ASTRA 0.1: convert it by "
+                    "hand with the astra skill, since `begin` converts only the top astra.yaml. A "
+                    "sub-analysis has no universes of its own: the top's set its decisions "
+                    f"by address (`{address}.<decision>: <option>`)",
+                )
+            )
+
     done, left = _lc_init(root)
     report.done.extend(done)
     report.remaining.extend(Remaining("lc init", why) for why in left)
@@ -487,11 +500,19 @@ class _Converter:
                 universes = {**_keyed(value, key), **universes}
             elif key == "analyses":
                 new[key] = value
-                self.leave(
-                    "analyses",
-                    "declare each sub-analysis as a folder with its own astra.yaml "
-                    "(`analyses: {<id>: {path: <folder>}}`) and read it by address",
-                )
+                declared = _keyed(value, key) if isinstance(value, (dict, list)) else {}
+                elsewhere = [
+                    f"`{k}`"
+                    for k, v in declared.items()
+                    if _folder("", v.get("path") if isinstance(v, dict) else None) is None
+                ]
+                if elsewhere:
+                    self.leave(
+                        "analyses",
+                        f"declare {', '.join(elsewhere)} as a folder with its own astra.yaml "
+                        "in the project (`analyses: {<id>: {path: <folder>}}`), or one in "
+                        "another repository by `url` and `commit`, and read it by address",
+                    )
             else:
                 new[key] = value
         if not universes:
@@ -659,6 +680,15 @@ def _keyed(value: Any, where: str) -> dict[str, Any]:
     return keyed
 
 
+def _folder(folder: str, path: Any) -> str | None:
+    """The folder a declaration's *path* names, from the project root, for a
+    declaration in *folder*; None where it names none in the project."""
+    if not isinstance(path, str) or "://" in path or path.startswith(("/", "~")):
+        return None
+    place = posixpath.normpath(posixpath.join(folder, path))
+    return None if place in (".", "..") or place.startswith("../") else place
+
+
 def _sub_analyses(root: Path, commit: str) -> dict[str, str]:
     """Each analysis the spec at *commit* declares by `path`, and each those
     declare, by address (`stage`, `stage.inner`): its folder from the project
@@ -675,16 +705,52 @@ def _sub_analyses(root: Path, commit: str) -> dict[str, str]:
         except (yaml.YAMLError, UpgradeError, TypeError):
             continue
         for id_, entry in declared.items():
-            path = entry.get("path") if isinstance(entry, dict) else None
-            if not isinstance(path, str) or "://" in path or path.startswith(("/", "~")):
-                continue
-            place = posixpath.normpath(posixpath.join(folder, path))
-            if place in (".", "..") or place.startswith("../") or place in found.values():
+            place = _folder(folder, entry.get("path") if isinstance(entry, dict) else None)
+            if place is None or place in found.values():
                 continue
             here = f"{address}.{id_}" if address else str(id_)
             found[here] = place
             pending.append((here, place))
     return found
+
+
+def _written_for_0_1(path: Path) -> bool:
+    """Whether the spec at *path* names a `spec_version`, as ASTRA 0.1 does: one
+    before it named a `version`, or none."""
+    try:
+        spec = yaml.safe_load(path.read_text())
+    except (OSError, UnicodeError, yaml.YAMLError):
+        return False
+    return isinstance(spec, dict) and "spec_version" in spec
+
+
+def _not_kept(root: Path, base: str) -> list[Remaining]:
+    """The results made before ASTRA 0.1 that belong to sub-analyses, which
+    `finalize` never adopts, as one item to tell the user before any work:
+    lc 0.5 kept their manifests a folder below `results/<universe>/`."""
+    listed = _git(root, "ls-tree", "-r", "-z", "--name-only", base, "--", "results")
+    made = [
+        PurePosixPath(n).parts
+        for n in filter(None, listed.split("\0"))
+        if n.endswith(".manifest.json") and PurePosixPath(n).name.startswith(".")
+    ]
+    below: dict[str, int] = {}
+    for parts in made:
+        if len(parts) > 3:
+            below[parts[2]] = below.get(parts[2], 0) + 1
+    if not below:
+        return []
+    return [
+        Remaining(
+            "results",
+            f"{sum(below.values())} of the {len(made)} results made before ASTRA 0.1 belong "
+            f"to sub-analyses ({', '.join(f'{k}: {n}' for k, n in sorted(below.items()))}). "
+            "`finalize` keeps only the top analysis's results, so these cannot be kept: "
+            "once the user agrees, they are made again, and their old files stay where they "
+            "are, under results/. Tell the user before converting anything by hand: whether "
+            "to go on is theirs to decide",
+        )
+    ]
 
 
 def _sub_spec(name: str, folders: Iterable[str]) -> bool:
