@@ -24,6 +24,8 @@ on:
   push:
     branches: [preview]
     paths: ["plugins/**"]
+  # A manual run (Actions tab or API) works only once this file is on the
+  # default branch, main (GitHub docs, "workflow_dispatch"). Select preview.
   workflow_dispatch:
 
 permissions:

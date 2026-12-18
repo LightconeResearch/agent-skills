@@ -215,6 +215,9 @@ check("a new plugin keeps the version it was added with", (repo) => {
   expectBumps(repo.bump(), { extra: ["0.1.0", "0.1.1"] });
 });
 
+// A version changed in a merge is trusted as set on purpose, even an older
+// number. CONTRIBUTING.md asks for a number the plugin never had; the script
+// does not second-guess it.
 check("a version reverted to an older value counts from the revert", (repo) => {
   repo.setVersions({ astra: "0.0.12", lightcone: "0.0.19" });
   repo.commit("Set astra 0.0.12 (#18)");

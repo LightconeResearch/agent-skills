@@ -107,7 +107,7 @@ bundles a changed dependency (an `astra` change also changes every plugin
 bundling it), and keep its version otherwise.
 
 The `version-bump` workflow (`.github/workflows/version-bump.yml`) does this
-after every push to `preview`:
+after each push to `preview` that changes `plugins/`:
 
 1. `scripts/bump-versions.mjs` finds, for each plugin, the commit on
    `preview`'s first-parent history where its current version was set, and
@@ -117,19 +117,24 @@ after every push to `preview`:
    `npm run validate` checks them.
 3. The job pushes one commit, `Bump plugin versions: …`, to `preview`.
 
-So PRs never touch a version, and two PRs never conflict on one. What this
-means for you:
+So a routine PR does not touch a version, and two such PRs never conflict on
+one. What this means for you:
 
 - **Don't bump `version` in a PR.** Leave it as `preview` has it.
 - **For a minor or major version** (say a release that should read `0.1.0`),
   set it in `skills.config.json` in the PR and run `npm run build`. The
   workflow keeps a version that changed in the merge, and bumps from it on the
-  next change.
+  next change. Always set a number the plugin has never had: the workflow
+  trusts a version you set, and a reused number would give old installs no
+  update.
 - **A new plugin** keeps the version it is added with.
-- To bump by hand anyway (for example after the workflow failed), run the
-  workflow from the Actions tab (`workflow_dispatch`), or locally
-  `node scripts/bump-versions.mjs [--dry-run]` on an up-to-date `preview`,
-  then `npm run build`.
+- To bump by hand anyway (for example after the workflow failed): on an
+  up-to-date `preview`, run `node scripts/bump-versions.mjs` (add `--dry-run`
+  to only see what it would do), then `npm run build`, and commit and push
+  the result to `preview`. Once this workflow is on `main` (after the next
+  release), you can instead run it from the Actions tab with branch `preview`
+  selected: GitHub offers a manual run only for workflows on the default
+  branch, and the job skips any other branch.
 
 The job stops without bumping if `preview`'s generated files differ from
 `npm run build` (fix that drift in a PR first). `npm test` covers the bump
