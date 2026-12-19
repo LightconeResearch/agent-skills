@@ -364,7 +364,7 @@ try {
   // lists skills by name only, and the astra hook names its own skill too.
   const ready = lcContext("lc/ready-routing", { version: floor, env: TUI });
   assertIncludes("lc/ready-routing", ready, "Activate the lightcone skill to work on this project");
-  assertIncludes("lc/ready-routing", ready, "the astra skill only to read or change astra.yaml");
+  assertIncludes("lc/ready-routing", ready, "the astra skill for the ASTRA format itself");
   assertIncludes("lc/ready-routing", ready, "the feedback skill to report a bug");
 
   // PEP 440 ordering, which `sort -V` gets backwards: every pre-release of the
