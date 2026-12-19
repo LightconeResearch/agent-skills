@@ -1,0 +1,42 @@
+# Skill-trigger spec for the astra plugin. The format of this file is
+# documented in tests/skills/lightcone.yaml.
+
+plugin: astra
+
+project:
+  astra.yaml: |
+    spec_version: "0.1.0"
+    label: "E2E fixture"
+    description: "Minimal valid analysis used as the e2e project fixture."
+
+    inputs:
+      primary_data:
+        path: data/primary.csv
+        description: "Placeholder input."
+
+    outputs:
+      main_result:
+        type: metric
+        format: json
+        description: "Placeholder output."
+        inputs: [primary_data]
+        recipe:
+          command: python analyze.py --data {inputs.primary_data} --out {output}
+  data/primary.csv: |
+    x
+    1
+
+tests:
+  - name: spec-format-question
+    prompt: >-
+      In astra.yaml, how do I add a decision with two options and a universe
+      that picks one of them? Explain with a short example; don't edit any
+      files.
+    expect_skill: astra
+    attempts: 2
+
+  - name: unrelated-code-question
+    prompt: >-
+      Write a Python function that returns the n-th Fibonacci number
+      iteratively. Reply with the code only; don't create any files.
+    forbid_skill: astra

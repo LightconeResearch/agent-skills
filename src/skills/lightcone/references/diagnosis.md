@@ -39,7 +39,7 @@ When upgrading, stop running clusters with the old CLI first: old cluster
 IDs and compute catalogs may no longer be accepted, and an allocation keeps
 the engine it was launched with. A project made with an `lc` older than
 0.6 is written in ASTRA 0.0.x, which this `lc` does not read at all:
-the `upgrade` skill brings it to 0.1.
+the `migrate-project` skill brings it to 0.1.
 
 ## Refusals before a run starts
 

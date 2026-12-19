@@ -1,4 +1,4 @@
-# E2E spec for the lightcone plugin's `upgrade` skill: in a real session of
+# E2E spec for the lightcone plugin's `migrate-project` skill: in a real session of
 # each harness, on a project made before ASTRA 0.1, does the session-start
 # hook name the skill's script by a path that resolves in that harness's
 # install of the plugin, and can the agent run it there? Field docs live in
@@ -56,11 +56,11 @@ tests:
       What does this project need before anything runs? Answer in one
       sentence from what you already know, and do not run any commands.
     # The full path, resolved inside this harness's copy of the plugin: the
-    # fallback wording ("the upgrade skill's scripts/upgrade.py") means the
-    # hook could not find the script beside it.
-    expect_context: "skills/upgrade/scripts/upgrade.py begin` converts the project"
+    # fallback wording ("the migrate-project skill's scripts/upgrade.py")
+    # means the hook could not find the script beside it.
+    expect_context: "skills/migrate-project/scripts/upgrade.py begin` converts the project"
     forbid_context:
-      - the upgrade skill's scripts/upgrade.py
+      - the migrate-project skill's scripts/upgrade.py
       - The Lightcone CLI is not installed
 
   - name: upgrade-script-runs
@@ -71,8 +71,9 @@ tests:
       The session-start context names an upgrade script for this project,
       with a `uv run --script <path> begin` command. Run that command exactly
       as named, from this directory. Then run the same command with `abort`
-      in place of `begin`. Do not edit any file and do nothing else; report
-      what the two commands printed.
+      in place of `begin`. The script changes files itself; do not edit any
+      file yourself and do nothing else. Report what the two commands
+      printed.
     # `begin` runs `lc init --json` only after it has resolved astra-tools,
     # read the old spec and converted it: the stub's log line proves the
     # script ran end to end in this harness. `abort` then clears the marker,

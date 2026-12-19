@@ -360,6 +360,17 @@ try {
   assertIncludes("lc/old", lcContext("lc/old", { version: "0.0.1", env: TUI }), `older than the ${floor}`);
   assertIncludes("lc/ready", lcContext("lc/ready", { version: floor, env: TUI }), "Lightcone CLI ready");
   assertIncludes("lc/newer", lcContext("lc/newer", { version: "999.0.0", env: TUI }), "Lightcone CLI ready");
+  // In a project, the context names the skill for each kind of ask: Codex
+  // lists skills by name only, and the astra hook names its own skill too.
+  const ready = lcContext("lc/ready-routing", { version: floor, env: TUI });
+  assertIncludes("lc/ready-routing", ready, "Activate the lightcone skill to work on this project");
+  assertIncludes("lc/ready-routing", ready, "the astra skill for the ASTRA format itself");
+  // The whole astra scope, from the astra skill's own description, so a
+  // later edit cannot drop one and send that ask to the lightcone skill.
+  for (const topic of ["astra.yaml", "universes", "declared analyses", "evidence", "how results stand against their records"])
+    assertIncludes("lc/ready-routing", ready.slice(ready.indexOf("the astra skill")), topic);
+  assertIncludes("lc/ready-routing", ready, "the feedback skill to report a bug");
+
   // PEP 440 ordering, which `sort -V` gets backwards: every pre-release of the
   // floor precedes it, and a release candidate floor is satisfied by the
   // release it led to. Each case names the floor it is judged against.
@@ -405,7 +416,7 @@ try {
   assertIncludes(
     "lc/legacy-spec",
     lcContext("lc/legacy-spec", { version: floor, env: TUI }),
-    "activate the upgrade skill",
+    "activate the migrate-project skill",
   );
   // The upgrade script is named as the way to do it, whatever lc has.
   assertIncludes(
