@@ -1,16 +1,30 @@
 #!/bin/bash
-# PostToolUse(Write|Edit|apply_patch) hook: when a save plausibly touched an
-# ASTRA analysis (an astra.yaml, universes included — ASTRA 0.1 writes them
-# in it), re-validate every analysis under the session directory and push the
-# result back to the agent as additionalContext.
+# PostToolUse(Write|Edit|apply_patch|Bash) hook: when a save plausibly
+# touched an ASTRA analysis (an astra.yaml, universes included — ASTRA 0.1
+# writes them in it), re-validate every analysis under the session directory
+# and push the result back to the agent as additionalContext.
 #
-# Self-contained on purpose — no sourcing, no jq/sed/awk. The astra-tools
+# Self-contained apart from astra-state.sh, which it sources for the content
+# checksum it shares with astra-session-start.sh; no jq/sed/awk. The astra-tools
 # version in the uvx invocation comes from the bundling plugin's `tools` pin
 # in skills.config.json: canonical sources write the @x.y.z placeholder and
 # `npm run build` substitutes the pin into the packaged copies.
 #   - trigger: a bash substring match on the raw payload ("astra.yaml"
 #     mentioned anywhere). It can over-trigger, which costs one harmless
 #     validation run; the [ -f ] gate keeps non-ASTRA sessions silent.
+#   - shell edits (Bash): agents also edit with `printf >> astra.yaml`,
+#     `sed -i`, or scripts, and Codex reports all of them as tool `Bash`.
+#     A Bash payload that mentions astra.yaml is usually a READ (cat, rg), so
+#     Bash events validate only when the content of the files astra validate
+#     reads changed since this session last validated. The last content
+#     checksum lives in a private per-user folder in the system temp dir
+#     (${TMPDIR:-/tmp}/astra-hooks-$UID, mode 700), keyed by the session id
+#     from the payload, so two agents on one project keep separate state.
+#     SessionEnd removes it; the OS clears what a crashed session leaves. It
+#     is written only after astra produced a report, so a toolchain failure
+#     retries on the next event. If that folder cannot be used safely, or the
+#     payload has no usable session id, Bash events simply always validate.
+#     Write/Edit/apply_patch always validate.
 #   - target: `astra validate` with no FILE, which validates every root
 #     analysis under the session directory together with every analysis it
 #     declares — so an edit to a declared analysis's own astra.yaml that
@@ -26,6 +40,9 @@
 #                     ▼
 #                ./astra.yaml exists? ──no──▶ exit silent
 #                     │yes
+#                     ▼
+#                Bash, and checksum = this session's last? ──yes──▶ exit silent
+#                     │no
 #                     ▼
 #                uvx present? ──no──▶ inject "saved but NOT validated; ask user to install uv"
 #                     │yes
@@ -43,6 +60,20 @@ case "$input" in
 esac
 
 [ -f astra.yaml ] || exit 0
+
+# Checksum of the files `astra validate` reads, and the state file that keeps
+# the last one for this session (see astra-state.sh). The SessionStart hook
+# writes the same checksum, so reads before an edit stay silent.
+. "$(dirname "$0")/astra-state.sh"
+astra_state_checksum
+
+case "$input" in
+    *'"tool_name":"Bash"'*|*'"tool_name": "Bash"'*)
+        if [ -n "$state_file" ] && [ -f "$state_file" ] && [ "$(cat "$state_file")" = "$state_now" ]; then
+            exit 0
+        fi
+        ;;
+esac
 
 # If uv is not present, ask the USER to install it rather than failing
 # silently. Never install uv from here.
@@ -70,6 +101,13 @@ json_escape() {
 
 report=$(NO_COLOR=1 TERM=dumb uvx astra-tools@x.y.z validate 2>/dev/null)
 rc=$?
+
+# astra ran and judged the files (a pass, or a report): remember what it saw.
+# A toolchain that never reached astra stores nothing, so the next event
+# retries.
+if [ "$rc" -eq 0 ] || [ -n "$report" ]; then
+    [ -n "$state_file" ] && printf '%s' "$state_now" > "$state_file" 2>/dev/null
+fi
 
 if [ "$rc" -eq 0 ]; then
     printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"ASTRA validation passed for every analysis under this directory\\n"}}\n'
