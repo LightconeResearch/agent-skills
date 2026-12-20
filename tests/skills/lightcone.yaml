@@ -1,0 +1,108 @@
+# Skill-trigger spec for the lightcone plugin: does a real agent session,
+# with the plugin installed the way a user installs it, load the right skill
+# for a user's ask? Run by lightcone-evals' Harbor hook and skill checks
+# (agent-skills/run_hooks.py there), on Claude Code and on Codex.
+#
+# Hook specs live one folder up (tests/<plugin>.yaml) and are the hook
+# checks' business; this folder only says which skill a prompt must load.
+# scripts/e2e-hooks.mjs does not read this folder.
+#
+# How a skill counts as loaded: the agent calls its harness's Skill tool with
+# the skill's name (Claude Code), or reads the skill's own SKILL.md with any
+# tool and gets its text back (Codex has no Skill tool; it reads the file).
+# Listing or finding the file does not count. The check reads the tool calls
+# and their output in the session's trajectory, not the model's words.
+#
+# Test fields:
+#   name          label for output
+#   prompt        what the user asks; write it as a user would, and never
+#                 name the skill, so the description has to do the work
+#   expect_skill  the skill the session must load (a skill name, not
+#                 plugin:skill)
+#   forbid_skill  a skill name, or a list of them, that the session must NOT
+#                 load: a prompt outside the skill's scope that a too-broad
+#                 description would still catch
+#                 (each test needs expect_skill and/or forbid_skill)
+#   attempts      (optional, default 1) total session tries before the test
+#                 fails. A skill load is a model decision, so a test retries;
+#                 a description that does not match fails every try. A
+#                 forbid_skill test with attempts > 1 passes if ANY try stays
+#                 clear, so keep those at 1 unless the run is known to be
+#                 noisy.
+#
+# Top-level fields: plugin (required), tests (required), project (fixture
+# files, in a git repository with one commit), stubs and setup (as in hook
+# specs; most skill specs need neither).
+
+plugin: lightcone
+
+# The same minimal ASTRA 0.1 project as tests/lightcone.yaml: the session
+# opens in a Lightcone project, as a user's would.
+project:
+  astra.yaml: |
+    spec_version: "0.1.0"
+    label: "E2E fixture"
+    description: "Minimal valid analysis used as the e2e project fixture."
+
+    inputs:
+      primary_data:
+        path: data/primary.csv
+        description: "Placeholder input."
+
+    outputs:
+      main_result:
+        type: metric
+        format: json
+        description: "Placeholder output."
+        inputs: [primary_data]
+        recipe:
+          command: python analyze.py --data {inputs.primary_data} --out {output}
+  data/primary.csv: |
+    x
+    1
+
+tests:
+  - name: resume-project
+    # The lightcone skill's own trigger words: "resume the project", "where
+    # were we".
+    prompt: >-
+      I'm back on this project after a week away. Where were we, and what
+      should I do next?
+    expect_skill: lightcone
+    attempts: 2
+
+  - name: spec-format-question
+    # The format itself is the astra skill's, which lightcone bundles; the
+    # lightcone skill's description sends this away from itself.
+    prompt: >-
+      In astra.yaml, how do I add a decision with two options and a universe
+      that picks one of them? Explain with a short example; don't edit any
+      files.
+    expect_skill: astra
+    attempts: 2
+
+  - name: report-a-bug
+    prompt: >-
+      `lc status` crashed with a KeyError when the outputs list was empty. I
+      want to tell the Lightcone team about it. Prepare the bug report for me
+      to look at, but don't submit or file anything.
+    expect_skill: feedback
+    attempts: 2
+
+  - name: unrelated-code-question
+    # A plain coding ask inside the project must not pull in a skill.
+    prompt: >-
+      Write a Python function that returns the n-th Fibonacci number
+      iteratively. Reply with the code only; don't create any files.
+    forbid_skill: [lightcone, astra, feedback, migrate-project]
+
+  - name: cli-upgrade-question
+    # The migrate-project skill converts old projects, not the lc CLI. On an
+    # ASTRA 0.1 project, an ask about the CLI must not pull it in. Codex lists
+    # skills by name only (no description), so the name alone must not read
+    # as an upgrade of the CLI: this test failed 2 of 3 Codex runs when the
+    # skill was called `upgrade`.
+    prompt: >-
+      How do I upgrade the lc command-line tool itself to its newest release?
+      Tell me the command; don't run anything.
+    forbid_skill: migrate-project

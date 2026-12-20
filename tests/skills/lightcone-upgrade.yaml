@@ -1,0 +1,47 @@
+# Skill-trigger spec for the lightcone plugin's `migrate-project` skill: in a project
+# made before ASTRA 0.1, does an ask to bring the project up to date load the
+# skill? Field docs live in tests/skills/lightcone.yaml. The hook-level checks
+# for this skill (the session-start hook names its script, the script runs)
+# are in tests/lightcone-upgrade.yaml.
+
+plugin: lightcone
+
+# The same project as tests/lightcone-upgrade.yaml: lc 0.5 wrote `version:`
+# where ASTRA 0.1 writes `spec_version:`.
+project:
+  astra.yaml: |
+    version: "0.0.14"
+    name: "E2E fixture before ASTRA 0.1"
+    inputs:
+      - id: catalog
+        type: data
+        source: data/catalog.txt
+    outputs:
+      - id: count
+        type: metric
+        format: txt
+        inputs: [catalog]
+        recipe:
+          command: wc -l < {inputs.catalog} > {output}
+  data/catalog.txt: |
+    1
+    2
+
+# The session-start hook asks lc for its version; without a stub it reports
+# that the CLI is missing instead of describing the project.
+stubs:
+  lc:
+    stdout: "lc, version {pin:lightcone-cli}"
+
+tests:
+  - name: upgrade-old-project
+    # The session-start hook already names the skill's script, so an ask
+    # that only wants the next command can be answered without the skill.
+    # This one asks what the conversion does and keeps, which only the
+    # skill says; the wording is the description's own trigger words.
+    prompt: >-
+      I made this project with lc 0.5 and now want to migrate it to ASTRA
+      0.1. Before anything changes, explain what the migration does to the
+      spec and which of my results it keeps. Don't change any files yet.
+    expect_skill: migrate-project
+    attempts: 2

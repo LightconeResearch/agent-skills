@@ -1,5 +1,5 @@
 ---
-name: upgrade
+name: migrate-project
 description: >
   Upgrade a Lightcone project made before ASTRA 0.1 (with lc 0.5 or older)
   to ASTRA 0.1, keeping the results it can verify, with the script this
