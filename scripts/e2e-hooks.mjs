@@ -283,6 +283,13 @@ function makeScratch(prefix, spec) {
   return { scratch, project, bin, stubCalls, resetProject };
 }
 
+// A file-edit test (edits_file, with no shell asked for) gets no shell tool.
+// The hook validates every shell command that names astra.yaml, so a
+// `cat astra.yaml` after the edit would put the same report in the trace and
+// hide a matcher that misses the file-editing tool. With no shell, only that
+// tool can fire the hook.
+const fileEditOnly = (t) => t.edits_file && !t.allow_shell && !t.runs_commands;
+
 // Run one spec's tests against one harness. `session(test)` runs a fresh
 // headless session in the project dir and returns:
 //   out     combined stdout+stderr (diagnostics)
@@ -401,7 +408,9 @@ function claudeLeg() {
               // otherwise let the model edit with Edit and pass without Bash).
               ...(t.allow_shell
                 ? ["--allowedTools", "Bash", "--disallowedTools", "Edit,Write,MultiEdit,NotebookEdit"]
-                : []),
+                : fileEditOnly(t)
+                  ? ["--disallowedTools", "Bash"]
+                  : []),
             ],
             { cwd: sc.project, env: { ...baseEnv, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },
           );
@@ -471,6 +480,9 @@ function codexLeg() {
               // The same holds for a test that runs commands: every one would
               // fail in the sandbox there, before it does anything.
               ...(t.edits_file || t.runs_commands ? ["--sandbox", "danger-full-access"] : []),
+              // No shell tool in a file-edit test (see fileEditOnly);
+              // apply_patch is a separate tool and stays.
+              ...(fileEditOnly(t) ? ["-c", "features.shell_tool=false"] : []),
               t.prompt,
             ],
             { cwd: sc.project, env: { ...baseEnv, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },

@@ -43,7 +43,10 @@
 #   edits_file        (optional) file the model must edit to trigger the event.
 #                     Grants the session write access, and separates the two
 #                     failure modes: file edited but evidence missing → dispatch
-#                     looks broken; file never edited → inconclusive.
+#                     looks broken; file never edited → inconclusive. Unless
+#                     allow_shell or runs_commands is set, the session gets no
+#                     shell tool, so only the file-editing tool can fire the
+#                     hook (a shell read of astra.yaml validates too).
 #   allow_shell       (optional) let the session run shell commands, for a
 #                     test whose edit must go through the shell tool (Bash)
 #                     rather than a file-editing tool.
@@ -160,12 +163,10 @@ tests:
     edits_file: astra.yaml
     attempts: 3
     # The output and the universe still name the deleted decision: only the
-    # validator's report, spliced through, carries this rule's code. That code
-    # alone proves the report reached the agent. "ASTRA validation passed" is
-    # not forbidden: a shell read of the still-valid spec before the edit
-    # (Codex often runs `cat astra.yaml` first) validates and passes.
+    # validator's report, spliced through, carries this rule's code.
     expect_context: UNRESOLVED_ADDRESS
     forbid_context:
+      - ASTRA validation passed   # the report did not reach the agent
       - not validated       # uv missing, or the toolchain crashed
 
   - name: validate-on-save-shell-edit
