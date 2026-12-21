@@ -5,8 +5,7 @@
 # where the spec lives, and the analysis's shape from `astra info`. The one
 # static line is the skill pointer.
 #
-# Self-contained apart from astra-state.sh, which it sources for the content
-# checksum it shares with validate-on-save.sh; no jq/sed/awk. The astra-tools
+# Self-contained on purpose — no sourcing, no jq/sed/awk. The astra-tools
 # version in the uvx invocation comes from the bundling plugin's `tools` pin
 # in skills.config.json: canonical sources write the @x.y.z placeholder and
 # `npm run build` substitutes the pin into the packaged copies. `astra info`
@@ -25,9 +24,6 @@
 #   SessionStart ──▶ ./astra.yaml present? ──no──▶ exit silent
 #                          │yes
 #                          ▼
-#                     save the checksum baseline for validate-on-save
-#                          │
-#                          ▼
 #                     written before ASTRA 0.1? ──yes──▶ add "convert it first"
 #                          │
 #                          ▼
@@ -39,16 +35,8 @@
 #                          ▼                   ▼
 #                     inject the report   inject "toolchain problem"
 
-input=$(cat) # astra-state.sh reads the session id from it; the rest comes from the cwd
+cat >/dev/null # consume the payload; everything needed comes from the cwd
 [ -f astra.yaml ] || exit 0
-
-# Baseline for validate-on-save: the spec as the session found it, so a shell
-# READ of astra.yaml before any edit does not trigger a validation. The
-# checksum and state file (keyed by this session's id) come from
-# astra-state.sh, shared with validate-on-save.sh.
-. "$(dirname "$0")/astra-state.sh"
-astra_state_checksum
-[ -n "$state_file" ] && printf '%s' "$state_now" > "$state_file" 2>/dev/null
 
 # JSON-escape $1 into $escaped. Written for bash 3.2 too (macOS's
 # /bin/bash): unquoted assignments, control characters held in variables.

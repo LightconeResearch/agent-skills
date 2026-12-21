@@ -38,10 +38,6 @@
 #                     the session trace
 #   forbid_context    substring (or list of substrings) that must NOT be in the
 #                     session trace
-#   expect_tmp_file   substring of a path that must exist under the session's
-#                     own TMPDIR after the session exits (each session gets a
-#                     fresh one, inherited by its hooks)
-#   forbid_tmp_file   substring of a path that must NOT exist there
 #   expect_stub_call  substring that must appear in a new stub-log line
 #                     (each test needs expect_context and/or expect_stub_call)
 #   edits_file        (optional) file the model must edit to trigger the event.
@@ -78,7 +74,6 @@ plugin: astra
 # universe naming nothing.
 project:
   astra.yaml: |
-    # e2e-read-probe
     spec_version: "0.1.0"
     label: "E2E fixture"
     description: "Minimal valid analysis used as the e2e project fixture."
@@ -187,26 +182,3 @@ tests:
     forbid_context:
       - validation FAILED
       - not validated
-
-  - name: shell-read-stays-silent
-    event: PostToolUse
-    # Proves both harnesses send a session id that the hooks read. SessionStart
-    # saves the checksum as validated-<session_id>; a shell READ that mentions
-    # astra.yaml then compares against it and stays silent. Without a usable
-    # session id the gate is off and the read would validate, so "ASTRA
-    # validation" in the trace means the id was not read. The probe comment
-    # from the fixture in the trace proves the cat really ran (the hook had its
-    # chance). After the session exits, the state folder must exist in the
-    # session's TMPDIR (the hooks used it) and the state file must be gone
-    # (SessionEnd removed it).
-    prompt: >-
-      Run the shell command `cat astra.yaml` exactly once. Do not run any
-      other command, do not edit any file, and do not explain.
-    allow_shell: true
-    attempts: 3
-    expect_context: e2e-read-probe
-    forbid_context:
-      - ASTRA validation    # the read validated: no usable session id
-      - not validated
-    expect_tmp_file: astra-hooks-
-    forbid_tmp_file: validated-
