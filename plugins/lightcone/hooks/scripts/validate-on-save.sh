@@ -12,12 +12,13 @@
 #     mentioned anywhere). It can over-trigger, which costs one harmless
 #     validation run; the [ -f ] gate keeps non-ASTRA sessions silent.
 #   - shell commands (Bash): agents also edit with `printf >> astra.yaml`,
-#     `sed -i`, or scripts, and Codex reports all of them as tool `Bash`. A
-#     payload cannot tell a shell write from a read (`cat astra.yaml`), so
-#     every Bash event that mentions astra.yaml validates. That costs one
-#     astra run (about 0.3 s) per such command, and it also catches what the
-#     same command changed outside astra.yaml (a removed input file) and keeps
-#     reporting a broken spec until it is fixed.
+#     `sed -i`, or scripts, and the harnesses report every shell command as
+#     tool `Bash`. A payload cannot tell a shell write from a read
+#     (`cat astra.yaml`), so a Bash event that mentions astra.yaml validates
+#     like any other save (when ./astra.yaml exists). That costs one astra
+#     run per such command (about 0.3 s, or about 2 s on a cold uv cache). It
+#     also catches what the same command changed outside astra.yaml (a
+#     removed input file), and it reports a broken spec until it is fixed.
 #   - target: `astra validate` with no FILE, which validates every root
 #     analysis under the session directory together with every analysis it
 #     declares — so an edit to a declared analysis's own astra.yaml that

@@ -229,18 +229,11 @@ try {
   // A shell edit validates.
   assertReport("bash/edit", bashContext("bash/edit", "printf '# x\\n' >> astra.yaml"));
 
-  // A broken spec is reported on every read until it is fixed, not once.
+  // A broken spec is reported on every read until it is fixed, not once. An
+  // unchanged astra.yaml still validates, so whatever else the command
+  // changed that astra reads (a removed input) is checked by astra too.
   for (const label of ["bash/read-broken-1", "bash/read-broken-2"])
     assertIncludes(label, bashContext(label, "cat astra.yaml"), "ASTRA validation FAILED");
-
-  // A command that names astra.yaml but leaves it unchanged still validates,
-  // so what it changed elsewhere that astra reads (here, `git rm` of a
-  // tracked input) is checked too.
-  assertIncludes(
-    "bash/input-removed",
-    bashContext("bash/input-removed", "cat astra.yaml && git rm data/raw.csv"),
-    "ASTRA validation FAILED",
-  );
 
   // A valid spec read by the shell → the one-line passed message.
   assertIncludes("bash/read-valid", bashContext("bash/read-valid", "cat astra.yaml", { FAKE_UVX_RC: "0" }), "ASTRA validation passed");

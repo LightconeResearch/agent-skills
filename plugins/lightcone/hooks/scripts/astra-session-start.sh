@@ -18,7 +18,7 @@
 #   - execution-layer status -- this plugin is about the ASTRA spec.
 #   - a separate `astra validate` -- `astra info` already shows an analysis
 #     that breaks a rule as `astra validate` would, and validate-on-save
-#     covers every later edit.
+#     covers every later edit or shell command that names astra.yaml.
 #   - skill listing -- the harness already advertises installed skills.
 #
 #   SessionStart ──▶ ./astra.yaml present? ──no──▶ exit silent
