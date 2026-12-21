@@ -17,7 +17,7 @@
 // message flips to passed and the assertions break.
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,15 +33,6 @@ const SPEC = 'spec_version: "0.1.0"\nlabel: test\n';
 const LEGACY_SPEC = 'version: "0.0.13"\nname: test\n';
 mkdirSync(project, { recursive: true });
 mkdirSync(bin);
-// Every hook run gets a scratch TMPDIR, so no test can write state into the
-// real temp folder. The state folder's name carries the user id as bash sees
-// it ($UID), which is also what the hooks use.
-const defaultTmp = join(scratch, "tmp");
-mkdirSync(defaultTmp);
-const STATE = `astra-hooks-${spawnSync("bash", ["-c", "echo $UID"], { encoding: "utf8" }).stdout.trim()}`;
-// Folder modes and symlinks are POSIX checks; NTFS under Git Bash has neither
-// in a form these assertions can read.
-const POSIX = process.platform !== "win32";
 writeFileSync(join(project, "astra.yaml"), SPEC);
 // The fake prints what astra prints: a plain-text report on stdout, here
 // carrying every character the shim must escape (quotes, a backslash, a tab,
@@ -67,7 +58,7 @@ function run(script, input, env = {}, cwd = project) {
   const result = spawnSync("bash", [join(SCRIPTS, script)], {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, TMPDIR: defaultTmp, PATH: `${bin}${delimiter}${process.env.PATH}`, ...env },
+    env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, ...env },
     input,
   });
   if (result.status !== 0) {
@@ -220,273 +211,36 @@ try {
     before,
   );
 
-  // --- validate-on-save: shell edits (tool Bash) ---------------------------
-  // Codex reports every shell command as tool `Bash`, and agents edit with
-  // `printf >> astra.yaml`. A Bash event validates only when the content of
-  // the files astra validate reads changed since the last validation, so a
-  // `cat astra.yaml` does not re-validate. The state lives in a private
-  // per-user folder under $TMPDIR, pointed into the scratch area, keyed by
-  // the harness's session id from the payload.
-  const stateDir = join(scratch, "state-tmp");
-  mkdirSync(stateDir);
-  const bashEnv = { TMPDIR: stateDir };
-  const SESSION = "0b9e4c1a-7d2f-4e6a-9c3b-5f8d2a1e6c47";
-  const bashPayload = (command, session_id = SESSION) =>
-    JSON.stringify({ session_id, cwd: project, tool_name: "Bash", tool_input: { command }, tool_response: {} });
-
-  // First shell event that mentions astra.yaml, no stored state → validates.
-  before = uvxCalls().length;
-  context = parsedContext(
-    "bash/first",
-    run("validate-on-save.sh", bashPayload("printf '# x\\n' >> astra.yaml"), bashEnv),
-    "PostToolUse",
-  );
-  assertIncludes("bash/first", context, "ASTRA validation FAILED");
-  if (uvxCalls().length !== before + 1) throw new Error("bash/first: expected exactly one uvx call");
-
-  // Same content, a read → silent, and uvx is never invoked.
-  before = uvxCalls().length;
-  assertSilent("bash/unchanged", run("validate-on-save.sh", bashPayload("cat astra.yaml"), bashEnv), before);
-
-  // Content changed by a shell edit → validates again, exactly once.
-  writeFileSync(join(project, "astra.yaml"), SPEC + "# edited by shell\n");
-  before = uvxCalls().length;
-  context = parsedContext(
-    "bash/changed",
-    run("validate-on-save.sh", bashPayload("printf '# edited\\n' >> astra.yaml"), { ...bashEnv, FAKE_UVX_RC: "0" }),
-    "PostToolUse",
-  );
-  assertIncludes("bash/changed", context, "ASTRA validation passed");
-  if (uvxCalls().length !== before + 1) throw new Error("bash/changed: expected exactly one uvx call");
-
-  // Shell command that never mentions an ASTRA file → silent.
-  before = uvxCalls().length;
-  assertSilent("bash/unrelated", run("validate-on-save.sh", bashPayload("ls -la"), bashEnv), before);
-
-  // Write still validates on unchanged content: the gate is for Bash only.
-  before = uvxCalls().length;
-  parsedContext("bash/write-unchanged", run("validate-on-save.sh", writePayload, bashEnv), "PostToolUse");
-  if (uvxCalls().length !== before + 1) throw new Error("bash/write-unchanged: Write must always validate");
-
-  // A toolchain failure stores no state, so the next shell event retries.
-  writeFileSync(join(project, "astra.yaml"), SPEC + "# toolchain retry\n");
-  run("validate-on-save.sh", bashPayload("printf '# y\\n' >> astra.yaml"), { ...bashEnv, FAKE_UVX_GARBAGE: "1" });
-  before = uvxCalls().length;
-  parsedContext("bash/retry", run("validate-on-save.sh", bashPayload("cat astra.yaml"), bashEnv), "PostToolUse");
-  if (uvxCalls().length !== before + 1) throw new Error("bash/retry: a failed toolchain run must not store state");
-
-  // The state folder is private, and a symlinked state file is never written.
-  const mode = statSync(join(stateDir, STATE)).mode & 0o777;
-  if (POSIX && mode !== 0o700) throw new Error(`bash/private: state folder mode is ${mode.toString(8)}, expected 700`);
-  if (POSIX) {
-  const victim = join(scratch, "victim.txt");
-  writeFileSync(victim, "untouched\n");
-  for (const f of readdirSync(join(stateDir, STATE))) rmSync(join(stateDir, STATE, f));
-  // Point every possible state file name at the victim: find the real name by
-  // running once, then replace it with a symlink.
-  run("validate-on-save.sh", bashPayload("cat astra.yaml"), bashEnv);
-  const [stateName] = readdirSync(join(stateDir, STATE));
-  rmSync(join(stateDir, STATE, stateName));
-  symlinkSync(victim, join(stateDir, STATE, stateName));
-  writeFileSync(join(project, "astra.yaml"), SPEC + "# symlink check\n");
-  run("validate-on-save.sh", bashPayload("printf '# z\\n' >> astra.yaml"), bashEnv);
-  if (readFileSync(victim, "utf8") !== "untouched\n") throw new Error("bash/symlink: the hook wrote through a symlink");
-  rmSync(join(stateDir, STATE, stateName));
-  }
-
-  // An existing state folder that others can write is made private again.
-  const looseCache = join(scratch, "loose-tmp");
-  mkdirSync(join(looseCache, STATE), { recursive: true, mode: 0o777 });
-  chmodSync(join(looseCache, STATE), 0o777);
-  run("validate-on-save.sh", bashPayload("cat astra.yaml"), { TMPDIR: looseCache });
-  const looseMode = statSync(join(looseCache, STATE)).mode & 0o777;
-  if (POSIX && looseMode !== 0o700) throw new Error(`bash/loose-folder: mode is ${looseMode.toString(8)}, expected 700`);
-
-  // No usable state folder (here TMPDIR is a file) → the gate is off,
-  // so every shell event that mentions astra.yaml validates.
-  const notADir = join(scratch, "not-a-dir");
-  writeFileSync(notADir, "");
-  for (const label of ["bash/no-folder-1", "bash/no-folder-2"]) {
-    before = uvxCalls().length;
-    parsedContext(label, run("validate-on-save.sh", bashPayload("cat astra.yaml"), { TMPDIR: notADir }), "PostToolUse");
-    if (uvxCalls().length !== before + 1) throw new Error(`${label}: expected a validation when the state folder is unusable`);
-  }
-
-  // SessionStart records the spec as the session found it, so a shell READ
-  // before any edit stays silent (it used to inject "validation passed").
-  writeFileSync(join(project, "astra.yaml"), SPEC + "# new session\n");
-  const startPayload = (session_id) => JSON.stringify({ session_id, cwd: project, hook_event_name: "SessionStart", source: "startup" });
-  run("astra-session-start.sh", startPayload(SESSION), { ...bashEnv, FAKE_UVX_RC: "0" });
-  before = uvxCalls().length;
-  assertSilent("bash/after-session-start", run("validate-on-save.sh", bashPayload("cat astra.yaml"), bashEnv), before);
-
-  // Two agents on one project keep separate state. Agent B starts, agent A
-  // then edits astra.yaml and validates; B's next shell read must still
-  // validate, because B has not seen that edit validated.
-  const OTHER = "6f1d3b2e-8a4c-4b9d-a2e7-3c5f9e1b7d08";
-  writeFileSync(join(project, "astra.yaml"), SPEC + "# two agents\n");
-  run("astra-session-start.sh", startPayload(OTHER), { ...bashEnv, FAKE_UVX_RC: "0" });
-  writeFileSync(join(project, "astra.yaml"), SPEC + "# edited by agent A\n");
-  run("validate-on-save.sh", bashPayload("printf '# a\\n' >> astra.yaml"), bashEnv);
-  before = uvxCalls().length;
-  parsedContext("bash/other-session", run("validate-on-save.sh", bashPayload("cat astra.yaml", OTHER), bashEnv), "PostToolUse");
-  if (uvxCalls().length !== before + 1)
-    throw new Error("bash/other-session: another session's validation must not silence this session");
-  for (const id of [SESSION, OTHER])
-    if (!existsSync(join(stateDir, STATE, `validated-${id}`)))
-      throw new Error(`bash/other-session: no state file named validated-${id}`);
-
-  // The checksum covers every astra.yaml that `astra validate` can read, not
-  // only ./astra.yaml. With no FILE, astra validates each analysis it finds
-  // under the session directory (it does not enter hidden folders,
-  // node_modules, venv, __pycache__ or results), and the analysis at the top
-  // of the git repository, which reads its sub-analyses by address anywhere
-  // in the repository. A shell edit to any of them must validate; one in a
-  // folder astra never enters must not.
-  const expectValidation = (label, command, cwd = project) => {
+  // --- validate-on-save: shell commands (tool Bash) ------------------------
+  // Codex reports every shell command as tool `Bash`, and agents also edit
+  // with `printf >> astra.yaml` or `sed -i`. A payload cannot tell a write
+  // from a read, so every Bash event that mentions astra.yaml validates,
+  // exactly once, and nothing is remembered between events. The payload
+  // carries a session id, as both harnesses send one.
+  const bashPayload = (command) =>
+    JSON.stringify({ session_id: "s1", cwd: project, tool_name: "Bash", tool_input: { command }, tool_response: {} });
+  const bashContext = (label, command, env) => {
     const before = uvxCalls().length;
-    parsedContext(label, run("validate-on-save.sh", bashPayload(command), bashEnv, cwd), "PostToolUse");
+    const context = parsedContext(label, run("validate-on-save.sh", bashPayload(command), env), "PostToolUse");
     if (uvxCalls().length !== before + 1) throw new Error(`${label}: expected exactly one validation`);
+    return context;
   };
-  const expectSilence = (label, command, cwd = project) =>
-    assertSilent(label, run("validate-on-save.sh", bashPayload(command), bashEnv, cwd), uvxCalls().length);
-  const stageSpec = join(project, "stage", "astra.yaml");
-  mkdirSync(join(project, "stage", "deeper"), { recursive: true });
-  writeFileSync(stageSpec, SPEC);
-  expectValidation("bash/nested-new", "cat > stage/astra.yaml");
-  expectSilence("bash/nested-read", "cat stage/astra.yaml");
-  writeFileSync(stageSpec, SPEC + "# edited by shell\n");
-  expectValidation("bash/nested-edit", "printf '# edited\\n' >> stage/astra.yaml");
-  writeFileSync(join(project, "stage", "deeper", "astra.yaml"), SPEC);
-  expectValidation("bash/nested-deeper", "cat > stage/deeper/astra.yaml");
-  rmSync(join(project, "stage", "deeper", "astra.yaml"));
-  expectValidation("bash/nested-removed", "rm stage/deeper/astra.yaml");
 
-  // Moving bytes from one analysis's astra.yaml to another's is a change,
-  // even though the concatenated content is the same.
-  writeFileSync(join(project, "astra.yaml"), SPEC + "# AB\n");
-  writeFileSync(stageSpec, SPEC);
-  expectValidation("bash/redistribute-setup", "cat > astra.yaml");
-  writeFileSync(join(project, "astra.yaml"), SPEC + "# A");
-  writeFileSync(stageSpec, "B\n" + SPEC);
-  expectValidation("bash/redistribute", "cat > stage/astra.yaml");
+  // A shell edit validates.
+  assertReport("bash/edit", bashContext("bash/edit", "printf '# x\\n' >> astra.yaml"));
 
-  // Folders astra never enters: a change there validates nothing.
-  for (const dir of [".hidden", "node_modules", "venv", "__pycache__", "results"]) {
-    mkdirSync(join(project, dir, "x"), { recursive: true });
-    writeFileSync(join(project, dir, "x", "astra.yaml"), "vendored: true\n");
-    expectSilence(`bash/skipped ${dir}`, `cat > ${dir}/x/astra.yaml`);
-    rmSync(join(project, dir), { recursive: true });
-  }
+  // A broken spec is reported on every read until it is fixed, not once. An
+  // unchanged astra.yaml still validates, so whatever else the command
+  // changed that astra reads (a removed input) is checked by astra too.
+  for (const label of ["bash/read-broken-1", "bash/read-broken-2"])
+    assertIncludes(label, bashContext(label, "cat astra.yaml"), "ASTRA validation FAILED");
 
-  // A folder symlink is not entered (astra does not follow one either), so
-  // a link back up the tree cannot make the walk loop.
-  if (POSIX) {
-    symlinkSync(project, join(project, "stage", "loop"));
-    expectSilence("bash/symlink-loop", "cat stage/astra.yaml");
-    rmSync(join(project, "stage", "loop"));
-  }
-  rmSync(join(project, "stage"), { recursive: true });
-  expectValidation("bash/nested-gone", "rm -r stage # astra.yaml");
+  // A valid spec read by the shell → the one-line passed message.
+  assertIncludes("bash/read-valid", bashContext("bash/read-valid", "cat astra.yaml", { FAKE_UVX_RC: "0" }), "ASTRA validation passed");
 
-  // A session that starts in a sub-analysis of a git repository: astra
-  // validates the analysis at the repository's top, which reads every
-  // sub-analysis it declares, so a shell edit to the top's astra.yaml or to a
-  // sibling sub-analysis's must validate too.
-  const repo = join(scratch, "repo");
-  for (const dir of ["stage", "other"]) mkdirSync(join(repo, dir), { recursive: true });
-  for (const f of ["astra.yaml", join("stage", "astra.yaml"), join("other", "astra.yaml")])
-    writeFileSync(join(repo, f), SPEC);
-  const git = spawnSync("git", ["init", "-q", repo], { encoding: "utf8" });
-  if (git.status !== 0) throw new Error(`bash/repo: git init failed ${git.error ?? ""}\n${git.stderr}`);
-  const inStage = join(repo, "stage");
-  expectValidation("bash/repo-first", "cat astra.yaml", inStage);
-  expectSilence("bash/repo-read", "cat ../astra.yaml", inStage);
-  writeFileSync(join(repo, "astra.yaml"), SPEC + "# top edited\n");
-  expectValidation("bash/repo-top", "printf '# top\\n' >> ../astra.yaml", inStage);
-  writeFileSync(join(repo, "other", "astra.yaml"), SPEC + "# sibling edited\n");
-  expectValidation("bash/repo-sibling", "printf '# sibling\\n' >> ../other/astra.yaml", inStage);
-  expectSilence("bash/repo-then-silent", "cat ../other/astra.yaml", inStage);
-
-  // No usable session id → the gate is off, so a shell read validates every
-  // time and no state file is written: missing, empty, a path-like value,
-  // or two different session_id keys in one payload (one inside tool_input).
-  const noSession = [
-    ["bash/no-session", JSON.stringify({ cwd: project, tool_name: "Bash", tool_input: { command: "cat astra.yaml" } })],
-    ["bash/empty-session", bashPayload("cat astra.yaml", "")],
-    ["bash/path-session", bashPayload("cat astra.yaml", "../escape")],
-    ["bash/two-sessions", JSON.stringify({ session_id: SESSION, tool_name: "Bash", tool_input: { session_id: OTHER, command: "cat astra.yaml" } })],
-  ];
-  const statesBefore = readdirSync(join(stateDir, STATE)).sort().join();
-  for (const [label, payload] of noSession)
-    for (const round of [1, 2]) {
-      before = uvxCalls().length;
-      parsedContext(`${label}-${round}`, run("validate-on-save.sh", payload, { ...bashEnv, FAKE_UVX_RC: "0" }), "PostToolUse");
-      if (uvxCalls().length !== before + 1) throw new Error(`${label}-${round}: expected a validation with no usable session id`);
-    }
-  if (readdirSync(join(stateDir, STATE)).sort().join() !== statesBefore)
-    throw new Error("bash/no-session: a state file was written without a usable session id");
-  if (existsSync(join(stateDir, "escape")) || existsSync(join(scratch, "escape")))
-    throw new Error("bash/path-session: a path-like session id escaped the state folder");
-
-  // The OS may clear the temp folder mid-session (sessions run for weeks).
-  // A missing state file, or a missing state folder, just means one more
-  // validation, which saves the checksum again; no error, then silence.
-  for (const [label, clear] of [
-    ["bash/state-file-cleared", () => rmSync(join(stateDir, STATE, `validated-${SESSION}`))],
-    ["bash/state-folder-cleared", () => rmSync(join(stateDir, STATE), { recursive: true })],
-  ]) {
-    run("validate-on-save.sh", bashPayload("cat astra.yaml"), bashEnv); // state matches now
-    clear();
-    before = uvxCalls().length;
-    parsedContext(label, run("validate-on-save.sh", bashPayload("cat astra.yaml"), bashEnv), "PostToolUse");
-    if (uvxCalls().length !== before + 1) throw new Error(`${label}: expected one validation after the OS cleared state`);
-    if (!existsSync(join(stateDir, STATE, `validated-${SESSION}`))) throw new Error(`${label}: state was not saved again`);
-    before = uvxCalls().length;
-    assertSilent(`${label}/then-silent`, run("validate-on-save.sh", bashPayload("cat astra.yaml"), bashEnv), before);
-  }
-
-  // --- session-end ----------------------------------------------------------
-  // SessionEnd removes this session's state file and nothing else, prints
-  // nothing, and never runs astra.
-  const endPayload = (session_id) => JSON.stringify({ session_id, cwd: project, hook_event_name: "SessionEnd", reason: "other" });
-  run("astra-session-start.sh", startPayload(OTHER), { ...bashEnv, FAKE_UVX_RC: "0" });
-  if (!existsSync(join(stateDir, STATE, `validated-${OTHER}`))) throw new Error("session-end: setup has no state for the other session");
+  // A shell command that never mentions astra.yaml → silent, no uvx run.
   before = uvxCalls().length;
-  assertSilent("session-end/removes", run("astra-session-end.sh", endPayload(SESSION), bashEnv), before);
-  if (existsSync(join(stateDir, STATE, `validated-${SESSION}`))) throw new Error("session-end/removes: this session's state file is still there");
-  if (!existsSync(join(stateDir, STATE, `validated-${OTHER}`))) throw new Error("session-end/removes: another session's state file was removed");
-  // Already gone, no session id, a path-like id, or no ASTRA project → silent,
-  // exit 0, and the other session's file stays.
-  for (const [label, payload, cwd] of [
-    ["session-end/already-gone", endPayload(SESSION), project],
-    ["session-end/no-session", JSON.stringify({ cwd: project, hook_event_name: "SessionEnd" }), project],
-    ["session-end/path-session", endPayload(`../${STATE}/validated-${OTHER}`), project],
-    ["session-end/elsewhere", endPayload(OTHER), scratch],
-  ]) {
-    before = uvxCalls().length;
-    assertSilent(label, run("astra-session-end.sh", payload, bashEnv, cwd), before);
-    if (!existsSync(join(stateDir, STATE, `validated-${OTHER}`))) throw new Error(`${label}: another session's state file was removed`);
-  }
-  // After SessionEnd, the same session (resumed) validates its next shell
-  // read again, then is silent.
-  run("astra-session-end.sh", endPayload(OTHER), bashEnv);
-  before = uvxCalls().length;
-  parsedContext("session-end/resume", run("validate-on-save.sh", bashPayload("cat astra.yaml", OTHER), bashEnv), "PostToolUse");
-  if (uvxCalls().length !== before + 1) throw new Error("session-end/resume: expected one validation after the state file was removed");
-
-  // All three scripts must take the checksum and state file name from the one
-  // shared file, or the baseline never matches: each sources astra-state.sh
-  // and none defines its own copy.
-  for (const f of ["validate-on-save.sh", "astra-session-start.sh", "astra-session-end.sh"]) {
-    const src = readFileSync(join(SCRIPTS, f), "utf8");
-    if (!src.includes('\n. "$(dirname "$0")/astra-state.sh"\n'))
-      throw new Error(`bash/shared-state: ${f} does not source astra-state.sh`);
-    if (src.includes("state_now=$("))
-      throw new Error(`bash/shared-state: ${f} defines its own checksum instead of sourcing astra-state.sh`);
-  }
-
-  writeFileSync(join(project, "astra.yaml"), SPEC);
+  assertSilent("bash/unrelated", run("validate-on-save.sh", bashPayload("ls -la")), before);
 
   // --- session-start ------------------------------------------------------
   // Healthy toolchain → primer with the spliced `astra info` summary.

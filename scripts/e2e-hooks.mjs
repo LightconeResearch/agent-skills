@@ -44,11 +44,6 @@
 //      that catch their own errors and inject an apologetic message instead
 //      of failing (the astra hooks do) would otherwise pass a weak marker
 //      check while their tool CLI is broken underneath.
-//   4. expect_tmp_file / forbid_tmp_file — every session runs with its own
-//      empty TMPDIR, which its hooks inherit; after the session exits, a
-//      path under it must (or must not) contain the given substring. This is
-//      how a hook's leftover state is checked, e.g. that SessionEnd removed
-//      a per-session file.
 //   3. expect_stub_call — a spec may declare stub binaries on PATH (canned
 //      stdout/exit + argv log) to isolate hooks from their real toolchain;
 //      a new log line proves the hook script executed. The astra spec runs
@@ -288,6 +283,13 @@ function makeScratch(prefix, spec) {
   return { scratch, project, bin, stubCalls, resetProject };
 }
 
+// A file-edit test (edits_file, with no shell asked for) gets no shell tool.
+// The hook validates every shell command that names astra.yaml, so a
+// `cat astra.yaml` after the edit would put the same report in the trace and
+// hide a matcher that misses the file-editing tool. With no shell, only that
+// tool can fire the hook.
+const fileEditOnly = (t) => t.edits_file && !t.allow_shell && !t.runs_commands;
+
 // Run one spec's tests against one harness. `session(test)` runs a fresh
 // headless session in the project dir and returns:
 //   out     combined stdout+stderr (diagnostics)
@@ -324,16 +326,8 @@ function runSpecTests(harness, spec, sc, session) {
       sc.resetProject();
       const before = sc.stubCalls().length;
       const pre = editPath && existsSync(editPath) ? readFileSync(editPath, "utf8") : null;
-      // A fresh TMPDIR per session, so what hooks leave in the temp dir is
-      // attributable to this session alone.
-      const sessionTmp = mkdtempSync(join(sc.scratch, "tmp-"));
-      const r = session(t, sessionTmp);
+      const r = session(t);
       const missing = [];
-      const tmpPaths = readdirSync(sessionTmp, { recursive: true }).map(String);
-      if (t.expect_tmp_file && !tmpPaths.some((f) => f.includes(t.expect_tmp_file)))
-        missing.push(`no path containing ${JSON.stringify(t.expect_tmp_file)} in the session's TMPDIR`);
-      const leftover = t.forbid_tmp_file ? tmpPaths.filter((f) => f.includes(t.forbid_tmp_file)) : [];
-      if (leftover.length) missing.push(`leftover file(s) in the session's TMPDIR: ${leftover.join(", ")}`);
       if (t.expect_context && !r.trace.includes(t.expect_context))
         missing.push(`context marker ${JSON.stringify(t.expect_context)} not in the session trace`);
       const forbidden = [t.forbid_context ?? []].flat().filter((m) => r.trace.includes(m));
@@ -390,7 +384,7 @@ function claudeLeg() {
       const projectsDir = join(baseEnv.CLAUDE_CONFIG_DIR, "projects");
       const transcripts = () => jsonlUnder(projectsDir);
       try {
-        runSpecTests("claude", spec, sc, (t, sessionTmp) => {
+        runSpecTests("claude", spec, sc, (t) => {
           const preFiles = new Set(transcripts());
           const r = run(
             "claude",
@@ -408,15 +402,17 @@ function claudeLeg() {
                 ? ["--max-turns", "10", "--permission-mode", "bypassPermissions"]
                 : t.edits_file
                   ? ["--max-turns", "6", "--permission-mode", "acceptEdits"]
-                  : ["--max-turns", t.allow_shell ? "6" : "2"]),
+                  : ["--max-turns", "2"]),
               // allow_shell: the edit must go through the shell tool, so
               // allow Bash and deny the file-editing tools (acceptEdits would
               // otherwise let the model edit with Edit and pass without Bash).
               ...(t.allow_shell
                 ? ["--allowedTools", "Bash", "--disallowedTools", "Edit,Write,MultiEdit,NotebookEdit"]
-                : []),
+                : fileEditOnly(t)
+                  ? ["--disallowedTools", "Bash"]
+                  : []),
             ],
-            { cwd: sc.project, env: { ...baseEnv, TMPDIR: sessionTmp, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },
+            { cwd: sc.project, env: { ...baseEnv, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },
           );
           const trace = [
             r.out,
@@ -458,7 +454,7 @@ function codexLeg() {
       const sessionsDir = join(baseEnv.CODEX_HOME, "sessions");
       const rollouts = () => jsonlUnder(sessionsDir);
       try {
-        runSpecTests("codex", spec, sc, (t, sessionTmp) => {
+        runSpecTests("codex", spec, sc, (t) => {
           const preFiles = new Set(rollouts());
           const r = run(
             "codex",
@@ -481,15 +477,15 @@ function codexLeg() {
               // setup: "bwrap: loopback: Failed RTM_NEWADDR"), which fails
               // every apply_patch before the hook can ever fire. The
               // throwaway CI VM / scratch dir is the isolation boundary.
-              // The same holds for a test that runs commands (runs_commands,
-              // or allow_shell's shell edit): every one would fail in the
-              // sandbox there, before it does anything.
-              ...(t.edits_file || t.runs_commands || t.allow_shell
-                ? ["--sandbox", "danger-full-access"]
-                : []),
+              // The same holds for a test that runs commands: every one would
+              // fail in the sandbox there, before it does anything.
+              ...(t.edits_file || t.runs_commands ? ["--sandbox", "danger-full-access"] : []),
+              // No shell tool in a file-edit test (see fileEditOnly);
+              // apply_patch is a separate tool and stays.
+              ...(fileEditOnly(t) ? ["-c", "features.shell_tool=false"] : []),
               t.prompt,
             ],
-            { cwd: sc.project, env: { ...baseEnv, TMPDIR: sessionTmp, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },
+            { cwd: sc.project, env: { ...baseEnv, PATH: `${sc.bin}:${process.env.PATH}` }, timeout: 300_000 },
           );
           const trace = rollouts()
             .filter((f) => !preFiles.has(f))
