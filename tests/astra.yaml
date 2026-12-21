@@ -155,11 +155,21 @@ tests:
 
   - name: validate-on-save-broken-reference
     event: PostToolUse
-    prompt: >-
+    # The prompt spells out the lines to delete: the session has no shell tool
+    # (see edits_file), and Codex can read a file only through its shell.
+    prompt: |-
       A file named astra.yaml exists in the current directory. Using your file
-      editing tool, delete the entire top-level `decisions:` block from
-      astra.yaml (the key and everything indented under it), leaving the rest
-      of the file unchanged. Do nothing else, and do not explain.
+      editing tool, delete exactly these lines from astra.yaml, and leave the
+      rest of the file unchanged. Do nothing else, and do not explain.
+
+      decisions:
+        example_method:
+          label: "Which method to use."
+          options:
+            option_a:
+              label: "Method A."
+            option_b:
+              label: "Method B."
     edits_file: astra.yaml
     attempts: 3
     # The output and the universe still name the deleted decision: only the
