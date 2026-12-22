@@ -1,7 +1,7 @@
 # The agent tests on Harbor (LCR-298), run by lightcone-evals' one Harbor
 # workflow: the hook specs (tests/<plugin>.yaml, the same as e2e-hooks.yml)
-# and the skill specs (tests/skills/<plugin>.yaml) of this commit, one leg per
-# harness. Each harness installs the real plugin through a Harbor agent class,
+# and, when this commit has them, the skill specs (tests/skills/<plugin>.yaml,
+# added by PR 77) of this commit, one leg per harness. Each harness installs the real plugin through a Harbor agent class,
 # and the report shows one named check per piece of evidence. This and
 # e2e-hooks.yml run side by side for one week (LCR-300); then e2e-hooks.yml
 # goes.
