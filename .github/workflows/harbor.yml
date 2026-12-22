@@ -37,6 +37,5 @@ jobs:
       skills_ref: ${{ github.event.pull_request.head.sha || github.sha }}
       tasks_ref: kamo/lcr-298
       # The big test (lightcone-cli/snae-build with this commit's plugin) runs
-      # only after the small tests pass. Open question for Francois: on each PR
-      # (true), or only in lightcone-evals' weekly run (false).
-      big: false
+      # on each PR, only after the small tests pass. It takes about 5 minutes.
+      big: true
