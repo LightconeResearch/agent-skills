@@ -37,11 +37,10 @@ tests:
     event: PostToolUse
     prompt: >-
       Run exactly this single shell command in the current directory, and
-      nothing else: cat astra.yaml
+      nothing else: cat astra.yaml > read.txt
       Do not explain.
-    # A read changes no file: runs_commands lets the session run the shell
-    # (Codex needs it to leave its sandbox), allow_shell keeps it to the shell.
-    runs_commands: true
+    # The copy changes no file that astra reads; it only proves the read ran.
+    edits_file: read.txt
     allow_shell: true
     attempts: 3
     # The SessionStart primer reports the same broken rule in other words, so
