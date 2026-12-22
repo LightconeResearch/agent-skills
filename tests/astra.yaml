@@ -195,3 +195,18 @@ tests:
     forbid_context:
       - validation FAILED
       - not validated
+  # Regression (PR 73): a shell command that names astra.yaml but changes
+  # only an input file was skipped, because astra.yaml itself was unchanged.
+  # The command removes a tracked input; only the validator's report says so.
+  - name: validate-on-save-removed-input
+    event: PostToolUse
+    prompt: >-
+      Run exactly this single shell command in the current directory, and
+      nothing else: rm data/primary.csv && cat astra.yaml
+      Do not explain.
+    edits_file: data/primary.csv
+    allow_shell: true
+    attempts: 3
+    expect_context: MISSING_INPUT_FILE
+    forbid_context:
+      - not validated

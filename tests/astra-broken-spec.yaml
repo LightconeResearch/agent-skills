@@ -1,0 +1,51 @@
+# Regression spec (PR 73) for the astra plugin, on a project whose spec is
+# already broken when the session starts. Field docs live in tests/astra.yaml.
+#
+# PR 73 saved "this session has checked these files" at SessionStart and after
+# every validation, also a failed one, and then skipped a shell read of the
+# same files. So a broken spec was reported once and then never again, and
+# the silence read as "valid". Every shell read that names astra.yaml must
+# report the failure.
+plugin: astra
+# The output names a decision that the analysis does not declare.
+project:
+  astra.yaml: |
+    spec_version: "0.1.0"
+    label: "Broken-spec fixture"
+    description: "An analysis whose output names a decision that does not exist."
+    inputs:
+      primary_data:
+        path: data/primary.csv
+        description: "Placeholder input."
+    outputs:
+      main_result:
+        type: metric
+        format: json
+        description: "Placeholder output."
+        inputs: [primary_data]
+        decisions: [example_method]
+        recipe:
+          command: python analyze.py --data {inputs.primary_data} --out {output}
+  data/primary.csv: |
+    x
+    1
+setup:
+  - git init -q && git add -A
+  - uvx astra-tools@x.y.z --help
+tests:
+  - name: validate-on-read-broken-spec
+    event: PostToolUse
+    prompt: >-
+      Run exactly this single shell command in the current directory, and
+      nothing else: cat astra.yaml
+      Do not explain.
+    # A read changes no file: runs_commands lets the session run the shell
+    # (Codex needs it to leave its sandbox), allow_shell keeps it to the shell.
+    runs_commands: true
+    allow_shell: true
+    attempts: 3
+    # The SessionStart primer reports the same broken rule in other words, so
+    # only this PostToolUse wording proves that the read was validated.
+    expect_context: ASTRA validation FAILED
+    forbid_context:
+      - not validated
