@@ -43,8 +43,8 @@ tests:
     edits_file: read.txt
     allow_shell: true
     attempts: 3
-    # The SessionStart primer reports the same broken rule in other words, so
-    # only this PostToolUse wording proves that the read was validated.
+    # The SessionStart primer shows the same report, so the test looks for
+    # words that only the PostToolUse hook writes.
     expect_context: ASTRA validation FAILED
     forbid_context:
       - not validated
