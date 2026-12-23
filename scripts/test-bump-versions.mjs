@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = join(fileURLToPath(import.meta.url), "..", "..");
 const scratch = mkdtempSync(join(tmpdir(), "bump-versions-"));
@@ -272,7 +272,7 @@ check("a shallow clone is refused", (repo) => {
   repo.write("plugins/astra/skills/astra/SKILL.md", "astra v2\n");
   repo.commit("Astra change (#24)");
   const shallow = join(scratch, "shallow");
-  sh(scratch, "git", "clone", "-q", "--depth", "1", `file://${repo.dir}`, shallow);
+  sh(scratch, "git", "clone", "-q", "--depth", "1", pathToFileURL(repo.dir).href, shallow);
   const r = spawnSync(process.execPath, [join(shallow, "scripts", "bump-versions.mjs")], { cwd: shallow, encoding: "utf8" });
   if (r.status === 0 || !/shallow/.test(r.stderr)) throw new Error(`expected a refusal, got exit ${r.status}: ${r.stderr}`);
 });
