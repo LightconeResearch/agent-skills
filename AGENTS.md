@@ -27,8 +27,9 @@ namespaced by plugin name (e.g. `/astra:astra`, `/lightcone:lightcone`).
 
 `main` is the stable install channel and `preview` the opt-in one. Open
 feature PRs against `preview` (`gh pr create --base preview`), never against
-`main`. Bump the plugin versions in each such PR, because merging it is what
-ships to preview users. A release is a PR from `preview` into `main`, merged
+`main`. Do not bump plugin versions in a PR: after each merge to `preview`, the
+`version-bump` workflow bumps every plugin whose generated `plugins/<name>/`
+changed, and that commit is what ships to preview users. A release is a PR from `preview` into `main`, merged
 unchanged. Details are in [CONTRIBUTING.md](CONTRIBUTING.md#branches-and-releases).
 
 ## Documentation lives in another repo
