@@ -1,0 +1,51 @@
+# The agent tests on Harbor (LCR-298), run by lightcone-evals' one Harbor
+# workflow: the hook specs (tests/<plugin>.yaml, the same as e2e-hooks.yml)
+# and, when this commit has them, the skill specs (tests/skills/<plugin>.yaml,
+# added by PR 77) of this commit, one leg per harness. Each harness installs the real plugin through a Harbor agent class,
+# and the report shows one named check per piece of evidence. This and
+# e2e-hooks.yml run side by side for one week (LCR-300); then e2e-hooks.yml
+# goes.
+#
+# Auth: only the model secrets are passed (ANTHROPIC_API_KEY or
+# CLAUDE_CODE_OAUTH_TOKEN for Claude Code, OPENAI_API_KEY for Codex). A
+# missing secret fails the leg.
+name: harbor
+
+on:
+  pull_request:
+  push:
+    branches: [main, preview]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harbor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  harbor:
+    # TODO(LCR-298): point both refs at main once lightcone-evals PR 8 merges.
+    uses: LightconeResearch/lightcone-evals/.github/workflows/harbor.yml@kamo/lcr-298
+    # Pass only the model credentials, not every secret of this repository.
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    with:
+      skills_ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      tasks_ref: kamo/lcr-298
+      # The big test (lightcone-cli/snae-build with this commit's plugin) runs
+      # on each PR, only after the small tests pass. It takes about 5 minutes.
+      big: true
+
+  # The results as one PR comment, updated on each run. Only this job may
+  # write to the PR. Fork PRs get no comment.
+  comment:
+    needs: harbor
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.harbor.result != 'skipped' }}
+    permissions:
+      pull-requests: write
+    # TODO(LCR-298): point at main once lightcone-evals PR 8 merges.
+    uses: LightconeResearch/lightcone-evals/.github/workflows/pr-comment.yml@kamo/lcr-298
